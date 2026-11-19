@@ -68,7 +68,7 @@ footer{text-align:center;padding:18px 16px 36px;color:var(--mut);font-size:13px}
 <h1>Pick the odds.<br>We pick the matches.</h1><p>Top-5 league fixtures, real bookmaker prices and a goals model, searched day by day until an accumulator fits your number.</p></div>
 <nav><button id="t1" class="on" onclick="tab(1)">Builder</button><button id="t2" onclick="tab(2)">Saved</button><button id="t3" onclick="tab(3)">Help / Understand the site</button></nav>
 <section id="p1">
-<div class="panel"><label style="margin-top:0">Target total odds</label>
+<div class="panel" id="form"><label style="margin-top:0">Target total odds</label>
 <div class="board"><input id="target" type="number" step="0.01" value="5" inputmode="decimal"><span>decimal odds</span></div>
 <div class="chips" id="tg" style="margin-top:10px"></div>
 <div class="grid"><div><label>Start date</label><input id="start" type="date"></div><div><label>Search days ahead</label><input id="days" type="number" value="7" min="0" max="21"></div>
@@ -77,11 +77,11 @@ footer{text-align:center;padding:18px 16px 36px;color:var(--mut);font-size:13px}
 <label>Markets</label><select id="mk"><option value="">Automatic</option><option value="h2h">Match result</option><option value="totals">Total goals</option><option value="btts">Both teams to score</option><option value="double_chance">Double chance</option><option value="draw_no_bet">Draw no bet</option></select>
 <label>Leagues</label><div class="chips" id="lg"></div>
 <button class="go" onclick="gen()">Build accumulator</button><div id="err" class="err"></div></div>
-<div id="out"></div></section>
+<div id="shbanner"></div><div id="out"></div></section>
 <section id="p2" hidden></section>
 <section id="p3" hidden><div class="panel"><b style="font:800 20px var(--disp)">Help / Understand the site</b><div style="color:var(--mut)">Type a word, or tap any term.</div><input id="q" placeholder="Search e.g. tolerance, EV, BTTS" oninput="gl()" style="margin-top:10px"></div><div id="gl"></div></section>
 </main>
-<footer>made by 🅵🅾🅻🅴🆇</footer>
+<footer>made by 🅵🅾🅻🅴🆇<br><a href="mailto:suiifolex@gmail.com" style="color:var(--go)">suiifolex@gmail.com</a></footer>
 <script>
 const G=[
 ["Target total odds","The combined decimal odds you want. Each leg's odds are multiplied together, e.g. 1.40 x 1.50 x 1.60 = 3.36."],
@@ -112,6 +112,8 @@ const G=[
 ["Remove & regenerate","Drops that match and builds a new accumulator without it."],
 ["Save","Stores the accumulator under the Saved tab. On the free hosting plan, saved items reset when the site redeploys."],
 ["Demo mode","If the yellow banner shows, odds are synthetic and not real. Add the odds API key for real data."],
+["Share link","Creates a link to this accumulator as it is now. Anyone with the link sees a snapshot of the picks and odds, and the odds may have moved since."],
+["Safer version","Built from the accumulator on screen with no new data: Over lines drop by one (Over 2.5 becomes Over 1.5), Under lines rise by one, and legs rated Low confidence are removed. Odds are not shown, so check real prices with your bookmaker."],
 ["Guarantee","Nothing here is guaranteed. Probabilities are estimates and any bet can lose. 18+. Gamble responsibly."]];
 const L={epl:"Premier League",laliga:"La Liga",seriea:"Serie A",bundesliga:"Bundesliga",ligue1:"Ligue 1"};let on=new Set(Object.keys(L)),excl=[],last=null;
 const $=i=>document.getElementById(i);$("start").value=new Date().toISOString().slice(0,10);
@@ -124,21 +126,51 @@ async function gen(){$("err").textContent="Analysing fixtures and prices…";
 const b={target_odds:+$("target").value,start_date:$("start").value,max_days:+$("days").value,min_prob:$("minp").value/100,max_selections:+$("maxs").value,tolerance:$("tol").value/100,bookmaker:null,markets:$("mk").value?[$("mk").value]:null,leagues:[...on],exclude:excl};
 const r=await fetch("/api/accumulator",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});const j=await r.json();
 if(!r.ok){$("err").textContent=j.detail;$("out").innerHTML="";return}$("err").textContent="";last=j;render(j);$("out").scrollIntoView({behavior:"smooth"})}
-function render(j){const f=n=>Math.round(n*100),dt=s=>new Date(s),
+function render(j,ro){const f=n=>Math.round(n*100),dt=s=>new Date(s),
 day=s=>dt(s).toLocaleDateString([],{weekday:"short",day:"numeric",month:"short"}),tm=s=>dt(s).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
 const dg=j.combined_odds.toFixed(2).split("").map((c,i)=>`<div class="d${c=="."?" dot":""}" style="--i:${i}">${c}</div>`).join("");
 $("out").innerHTML=`<div class="sb"><small>Requested ${j.requested_odds.toFixed(2)}${j.target_reached?"":" · closest alternative"}</small><div class="digits">${dg}</div>
 <div class="stats"><div class="ring" style="--p:${f(j.joint_probability)}"><b>${f(j.joint_probability)}%</b></div><div class="stat"><b>${j.selections}</b><small>legs, ${j.dates.length} date(s)</small></div><div class="stat"><b>${j.risk}</b><small>risk, all must win</small></div></div>
 <div style="color:var(--mut);font-size:13px;margin-top:12px">Bookmakers: ${j.bookmakers.join(", ")}<br>Odds verified: ${j.odds_verified_at?new Date(j.odds_verified_at).toLocaleTimeString():"not re-verified"}<br>Expected value: ${(j.expected_value*100).toFixed(1)}%</div>
 ${j.warnings.map(w=>`<div class="note">${w}</div>`).join("")}
-<div class="row"><button class="ghost" onclick="gen()">Regenerate</button><button class="ghost" onclick="save()">Save</button></div></div>`+
+${ro?"":`<div class="row"><button class="ghost" onclick="gen()">Regenerate</button><button class="ghost" onclick="save()">Save</button></div>`}<div class="row"><button class="ghost" onclick="share()">Share link</button><button class="ghost" onclick="safer()">Safer version</button></div></div>`+
 j.legs.map(c=>`<div class="tix"><div class="k"><span>${day(c.kickoff)}</span><b>${tm(c.kickoff)}</b>${c.future_day>0?`<span class="fut">+${c.future_day}d</span>`:""}</div>
 <div class="m"><small>${c.league_label}</small><h3>${c.home} v ${c.away}</h3><span class="pick">${c.label}</span><span class="pill ${c.confidence}">${c.confidence}</span></div>
 <div class="o"><b>${c.odds.toFixed(2)}</b><small>${c.book_title}</small></div>
 <div class="bars"><div class="bar"><span>FOLEX</span><i><s style="width:${f(c.p)}%"></s></i><span>${f(c.p)}%</span></div><div class="bar mk"><span>Market</span><i><s style="width:${f(c.p_market)}%"></s></i><span>${f(c.p_market)}%</span></div></div>
-<details><summary>Why this pick · edge ${(c.edge*100).toFixed(1)}pp</summary>${c.explanation}<br><button class="ghost" style="margin-top:8px" onclick="excl.push('${c.fixture_id}');gen()">Remove and rebuild</button></details></div>`).join("")+
-`<div style="color:var(--mut);font-size:13px;padding:6px">Probabilities are estimates, not guarantees. 18+. Gamble responsibly.</div>`}
+<details><summary>Why this pick · edge ${(c.edge*100).toFixed(1)}pp</summary>${c.explanation||"Shared snapshot: model details not included."}${ro?"":`<br><button class="ghost" style="margin-top:8px" onclick="excl.push('${c.fixture_id}');gen()">Remove and rebuild</button>`}</details></div>`).join("")+
+`<div id="safe"></div><div style="color:var(--mut);font-size:13px;padding:6px">Probabilities are estimates, not guarantees. 18+. Gamble responsibly.</div>`}
 async function save(){await fetch("/api/saved",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(last)});alert("Saved")}
 async function saved(){const r=await (await fetch("/api/saved")).json();$("p2").innerHTML=r.map(s=>`<div class="panel"><b style="font:700 26px var(--num);color:var(--amber)">${s.combined_odds.toFixed(2)}</b> <span style="color:var(--mut)">${s.selections} legs, saved ${s.created}</span><div style="color:var(--mut);margin-top:6px">${s.legs.map(l=>l.home+" v "+l.away+": "+l.label+" @"+l.odds).join("<br>")}</div><button class="ghost" style="margin-top:10px" onclick="fetch('/api/saved/${s.id}',{method:'DELETE'}).then(saved)">Delete</button></div>`).join("")||"<div style='color:var(--mut)'>Nothing saved yet. Build an accumulator and tap Save.</div>"}
+
+const b64=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const unb64=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+async function pack(o){const u=new TextEncoder().encode(JSON.stringify(o));if(!window.CompressionStream)return"j"+b64(u);return"z"+b64(new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()))}
+async function unpack(s){const u=unb64(s.slice(1));if(s[0]=="j")return JSON.parse(new TextDecoder().decode(u));return JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text())}
+const slim=j=>({r:j.requested_odds,c:j.combined_odds,n:j.selections,j:j.joint_probability,k:j.risk,x:j.expected_value,v:j.odds_verified_at,t:j.target_reached,
+L:j.legs.map(c=>({h:c.home,a:c.away,g:c.league_label,k:c.kickoff,M:c.market_label,m:c.market,s:c.selection,n:c.line,t:c.label,o:c.odds,b:c.book_title,p:c.p,q:c.p_market,e:c.edge,c:c.confidence,f:c.future_day}))});
+const unslim=s=>{const legs=s.L.map(c=>({home:c.h,away:c.a,league_label:c.g,kickoff:c.k,market_label:c.M,market:c.m,selection:c.s,line:c.n,label:c.t,odds:c.o,book_title:c.b,p:c.p,p_market:c.q,edge:c.e,confidence:c.c,future_day:c.f,fixture_id:""}));
+return{requested_odds:s.r,combined_odds:s.c,selections:s.n,joint_probability:s.j,risk:s.k,expected_value:s.x,odds_verified_at:s.v,target_reached:s.t,legs,
+dates:[...new Set(legs.map(l=>l.kickoff.slice(0,10)))],bookmakers:[...new Set(legs.map(l=>l.book_title))],warnings:["Shared snapshot: odds may have moved since it was created."]}};
+async function share(){if(!last)return;const url=location.origin+location.pathname+"#s="+await pack(slim(last)),text="FOLEX MATCHIQ accumulator: "+last.combined_odds.toFixed(2)+" odds, "+last.selections+" legs";
+try{if(navigator.share){await navigator.share({title:"FOLEX MATCHIQ",text,url});return}}catch(e){if(e.name=="AbortError")return}
+try{await navigator.clipboard.writeText(url);alert("Link copied")}catch(e){prompt("Copy this link:",url)}}
+let safeText="";
+function safer(){if(!last)return;const kept=[],removed=[];
+last.legs.forEach(c=>{if(c.confidence=="Low"){removed.push(c);return}let t=c.label,ch=null;
+if(c.market=="totals"&&c.line!=null){const nl=c.selection=="over"?Math.max(0.5,c.line-1):c.line+1;if(nl!=c.line){t=(c.selection=="over"?"Over ":"Under ")+nl+" goals";ch=c.label}}
+kept.push({...c,safeLabel:t,was:ch})});
+const day=s=>new Date(s).toLocaleDateString([],{weekday:"short",day:"numeric",month:"short"}),tm=s=>new Date(s).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+safeText="FOLEX MATCHIQ safer version\n"+kept.map(c=>c.home+" v "+c.away+" ("+day(c.kickoff)+"): "+c.safeLabel).join("\n");
+$("safe").innerHTML=`<div class="sb"><b style="font:800 20px var(--disp)">Safer version</b>
+<div style="color:var(--mut);font-size:13px;margin:6px 0 12px">No odds shown. This version is not priced and no live data was used, so check real prices with your bookmaker. Safer does not mean safe.</div>
+${kept.map(c=>`<div class="gl" style="cursor:default"><small style="color:var(--mut)">${c.league_label} · ${day(c.kickoff)} ${tm(c.kickoff)}</small><br><b>${c.home} v ${c.away}</b><div style="margin-top:4px"><span class="pick">${c.safeLabel}</span>${c.was?` <span style="color:var(--amber);font-size:12px">was ${c.was}</span>`:""}</div></div>`).join("")||"<div class='note'>Every selection was rated Low confidence, so none remain.</div>"}
+${removed.length?`<div style="color:var(--mut);font-size:13px;margin:8px 0">Removed (Low confidence): ${removed.map(c=>c.home+" v "+c.away).join(", ")}</div>`:""}
+${kept.length?`<button class="ghost" onclick="shareSafe()">Share safer version</button>`:""}</div>`;$("safe").scrollIntoView({behavior:"smooth"})}
+async function shareSafe(){try{if(navigator.share){await navigator.share({title:"FOLEX MATCHIQ",text:safeText});return}}catch(e){if(e.name=="AbortError")return}
+try{await navigator.clipboard.writeText(safeText);alert("Copied")}catch(e){prompt("Copy:",safeText)}}
+async function loadShared(){const m=location.hash.match(/^#s=(.+)$/);if(!m)return;try{const j=unslim(await unpack(m[1]));last=j;$("form").hidden=true;
+$("shbanner").innerHTML='<div class="panel"><b style="font:800 18px var(--disp)">Shared accumulator</b><div style="color:var(--mut)">A snapshot someone sent you.</div><button class="ghost" style="margin-top:10px" onclick="location.hash=\'\';location.reload()">Build your own</button></div>';render(j,true)}catch(e){$("err").textContent="This shared link could not be read."}}
+loadShared();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js");
 </script></body></html>
