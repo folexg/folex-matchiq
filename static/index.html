@@ -1,56 +1,145 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FOLEX MATCHIQ</title><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#00c853">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FOLEX MATCHIQ</title><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#0b2a1f"><link rel="icon" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Figtree:wght@400;600&family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#070b09;--card:#0f1613;--line:#1c2a23;--fg:#e8f1ec;--mut:#8aa397;--g:#00c853}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
-header{padding:16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
-h1{margin:0;font-size:18px;letter-spacing:.08em}h1 b{color:var(--g)}main{max-width:760px;margin:0 auto;padding:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;animation:in .3s}
-@keyframes in{from{opacity:0;transform:translateY(6px)}}
-label{display:block;color:var(--mut);font-size:12px;margin:10px 0 4px}input,select,button{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0a100d;color:var(--fg);font:inherit}
-button{background:var(--g);color:#032b12;font-weight:700;border:0;cursor:pointer;margin-top:12px}button.s{background:#14211b;color:var(--fg);width:auto;padding:6px 10px;margin:0}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.chips{display:flex;gap:6px;flex-wrap:wrap}.chips span{padding:6px 10px;border:1px solid var(--line);border-radius:99px;cursor:pointer;font-size:13px}.chips .on{background:#0d3b20;border-color:var(--g)}
-.big{font-size:44px;font-weight:800;color:var(--g)}.mut{color:var(--mut);font-size:13px}.tag{font-size:11px;padding:2px 8px;border-radius:99px;background:#3b2d00;color:#ffc94d}.warn{color:#ffc94d;font-size:13px}.demo{background:#3b2d00;color:#ffc94d;padding:8px 16px;text-align:center;font-size:13px}
-.leg{display:flex;justify-content:space-between;gap:10px}.odds{font-weight:800;font-size:20px}nav{display:flex;gap:8px;margin-bottom:12px}nav button{margin:0;background:#14211b;color:var(--fg)}nav button.on{background:var(--g);color:#032b12}
+:root{--turf:#0b2a1f;--turf2:#10392a;--turf3:#16493a;--chalk:#eef3e6;--mut:#9db8a8;--line:rgba(238,243,230,.16);--go:#3ddc84;--amber:#ffb938;--red:#ff7a6b;--r:18px;
+--disp:"Bricolage Grotesque",Georgia,serif;--body:Figtree,system-ui,sans-serif;--num:"Chakra Petch",ui-monospace,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;color:var(--chalk);font:15px/1.5 var(--body);background:var(--turf) repeating-linear-gradient(90deg,transparent 0 56px,rgba(255,255,255,.022) 56px 112px);min-height:100vh;padding-top:env(safe-area-inset-top)}
+main{max-width:720px;margin:0 auto;padding:0 16px 24px}
+.demo{background:var(--amber);color:#2b1c00;padding:8px 16px;text-align:center;font-size:13px;font-weight:600}
+.top{display:flex;justify-content:space-between;align-items:center;padding:16px 4px 0}
+.logo{font:800 19px var(--disp);letter-spacing:.02em}.logo i{font-style:normal;color:var(--go)}
+.prov{font-size:12px;color:var(--mut)}
+.hero{position:relative;overflow:hidden;margin:14px 0 18px;padding:26px 20px 22px;border:1.5px solid var(--line);border-radius:26px;background:linear-gradient(160deg,var(--turf3),var(--turf2))}
+.hero svg{position:absolute;right:-70px;top:-50px;width:300px;opacity:.28;pointer-events:none}
+.hero h1{position:relative;margin:0 0 8px;font:800 clamp(30px,8.5vw,46px)/1.02 var(--disp);letter-spacing:-.02em}
+.hero p{position:relative;margin:0;color:var(--mut);max-width:44ch}
+nav{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+nav button{flex:none;width:auto;margin:0;padding:9px 16px;border-radius:99px;background:transparent;border:1.5px solid var(--line);color:var(--chalk);font:600 14px var(--body)}
+nav button.on{background:var(--chalk);color:var(--turf);border-color:var(--chalk)}
+.panel{background:rgba(16,57,42,.7);border:1.5px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:14px;backdrop-filter:blur(6px)}
+label{display:block;color:var(--mut);font-size:13px;margin:14px 0 6px}
+input,select{width:100%;padding:12px;border-radius:12px;border:1.5px solid var(--line);background:rgba(7,28,20,.7);color:var(--chalk);font:inherit}
+input:focus,select:focus,button:focus-visible,summary:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+.board{display:flex;align-items:center;gap:12px;background:#061a12;border:1.5px solid var(--line);border-radius:16px;padding:10px 14px}
+.board input{border:0;background:transparent;font:700 44px var(--num);color:var(--amber);padding:0;width:100%;letter-spacing:.04em}
+.board span{color:var(--mut);font-size:12px;white-space:nowrap}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chips span{padding:7px 13px;border:1.5px solid var(--line);border-radius:99px;cursor:pointer;font-size:14px;transition:.15s}
+.chips span:active{transform:scale(.94)}.chips .on{background:var(--go);color:#04210f;border-color:var(--go);font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+button.go{width:100%;margin-top:18px;padding:15px;border:0;border-radius:14px;background:var(--go);color:#04210f;font:800 16px var(--disp);cursor:pointer;box-shadow:0 6px 0 #1f8f55;transition:.1s}
+button.go:active{transform:translateY(5px);box-shadow:0 1px 0 #1f8f55}
+button.ghost{padding:9px 14px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--chalk);font:600 14px var(--body);cursor:pointer}
+.err{color:var(--amber);font-size:14px;margin-top:10px}
+.sb{background:#061a12;border:1.5px solid var(--line);border-radius:22px;padding:18px;margin-bottom:12px}
+.sb small{color:var(--mut)}.digits{display:flex;gap:6px;margin:8px 0 14px}
+.d{min-width:44px;height:68px;display:grid;place-items:center;font:700 46px var(--num);color:var(--amber);background:linear-gradient(#0c2a1e 49%,#071e15 51%);border-radius:10px;border:1px solid var(--line);animation:flip .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*90ms)}
+.d.dot{min-width:20px;background:none;border:0}
+@keyframes flip{from{transform:rotateX(-90deg);opacity:0}}
+.stats{display:grid;grid-template-columns:auto 1fr 1fr;gap:14px;align-items:center}
+.ring{--p:0;width:74px;height:74px;border-radius:50%;background:conic-gradient(var(--go) calc(var(--p)*1%),rgba(255,255,255,.1) 0);display:grid;place-items:center}
+.ring b{width:58px;height:58px;border-radius:50%;background:#061a12;display:grid;place-items:center;font:700 17px var(--num)}
+.stat b{display:block;font:700 20px var(--num)}.stat small{color:var(--mut)}
+.note{font-size:13px;color:var(--amber);margin-top:10px}
+.tix{display:grid;grid-template-columns:78px 1fr auto;margin-bottom:12px;background:var(--turf2);border:1.5px solid var(--line);border-radius:var(--r);overflow:hidden}
+.tix .k{padding:14px 8px;text-align:center;border-right:2px dashed var(--line);font-size:12px;color:var(--mut);display:flex;flex-direction:column;justify-content:center;gap:2px}
+.tix .k b{font:700 15px var(--num);color:var(--chalk)}
+.tix .m{padding:14px}.tix .m small{color:var(--mut)}.tix .m h3{margin:2px 0 4px;font:800 17px/1.15 var(--disp)}
+.pick{display:inline-block;background:rgba(61,220,132,.16);color:var(--go);border-radius:8px;padding:2px 9px;font-weight:600;font-size:14px}
+.o{padding:14px;text-align:right}.o b{font:700 26px var(--num);color:var(--amber)}.o small{display:block;color:var(--mut);font-size:12px}
+.bars{grid-column:1/-1;padding:0 14px 12px}.bar{display:grid;grid-template-columns:62px 1fr 38px;gap:8px;align-items:center;font-size:12px;color:var(--mut);margin-top:5px}
+.bar i{height:6px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden}.bar i s{display:block;height:100%;background:var(--go);border-radius:9px;transform-origin:left;animation:grow .8s ease-out both}
+.bar.mk i s{background:var(--mut)}@keyframes grow{from{transform:scaleX(0)}}
+.pill{font-size:11px;padding:2px 8px;border-radius:99px;font-weight:600;margin-left:6px}.High{background:rgba(61,220,132,.2);color:var(--go)}.Medium{background:rgba(255,185,56,.2);color:var(--amber)}.Low{background:rgba(255,122,107,.2);color:var(--red)}
+.fut{background:var(--amber);color:#2b1c00;border-radius:6px;padding:0 6px;font-size:11px;font-weight:700;align-self:center}
+details{grid-column:1/-1;border-top:1px solid var(--line);padding:9px 14px;font-size:13px;color:var(--mut)}summary{cursor:pointer}
+.row{display:flex;gap:8px;margin-top:6px}.row .ghost{flex:1}
+.gl{background:var(--turf2);border:1.5px solid var(--line);border-radius:14px;padding:13px 15px;margin-bottom:8px;cursor:pointer}.gl b{font:800 16px var(--disp)}.gl div{color:var(--mut);margin-top:6px}
+footer{text-align:center;padding:18px 16px 36px;color:var(--mut);font-size:13px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:380px){.d{min-width:36px;height:58px;font-size:38px}}
 </style></head><body>
-<div id="demo" class="demo" hidden>DEMO MODE: synthetic fixtures and odds. Add ODDS_API_KEY for real data.</div>
-<header><h1>FOLEX <b>MATCHIQ</b></h1><span class="mut" id="prov"></span></header>
+<div id="demo" class="demo" hidden>DEMO MODE: synthetic fixtures and odds, not real prices. Add ODDS_API_KEY for real data.</div>
 <main>
-<nav><button id="t1" class="on" onclick="tab(1)">Builder</button><button id="t2" onclick="tab(2)">Saved</button></nav>
+<div class="top"><div class="logo">FOLEX <i>MATCHIQ</i></div><div class="prov" id="prov"></div></div>
+<div class="hero"><svg viewBox="0 0 300 300" fill="none" stroke="#eef3e6" stroke-width="3"><circle cx="150" cy="150" r="96"/><circle cx="150" cy="150" r="5" fill="#eef3e6"/><path d="M150 0v300M0 150h300"/><path d="M0 70h60v160H0M300 70h-60v160h60"/></svg>
+<h1>Pick the odds.<br>We pick the matches.</h1><p>Top-5 league fixtures, real bookmaker prices and a goals model, searched day by day until an accumulator fits your number.</p></div>
+<nav><button id="t1" class="on" onclick="tab(1)">Builder</button><button id="t2" onclick="tab(2)">Saved</button><button id="t3" onclick="tab(3)">Help / Understand the site</button></nav>
 <section id="p1">
-<div class="card"><h2 style="margin:0 0 4px">Pick your odds. We pick the matches.</h2><div class="mut">Top-5 league fixtures, real bookmaker prices, Dixon-Coles probabilities. Searches day by day until a qualifying accumulator fits your target.</div>
-<label>Target total odds</label><div class="chips" id="tg"></div><input id="target" type="number" step="0.01" value="5">
-<div class="row"><div><label>Start date</label><input id="start" type="date"></div><div><label>Search days ahead</label><input id="days" type="number" value="7" min="0" max="21"></div>
+<div class="panel"><label style="margin-top:0">Target total odds</label>
+<div class="board"><input id="target" type="number" step="0.01" value="5" inputmode="decimal"><span>decimal odds</span></div>
+<div class="chips" id="tg" style="margin-top:10px"></div>
+<div class="grid"><div><label>Start date</label><input id="start" type="date"></div><div><label>Search days ahead</label><input id="days" type="number" value="7" min="0" max="21"></div>
 <div><label>Min probability (%)</label><input id="minp" type="number" value="55"></div><div><label>Max selections</label><input id="maxs" type="number" value="8"></div>
 <div><label>Tolerance (%)</label><input id="tol" type="number" value="5"></div><div><label>Bookmaker key (blank = best odds)</label><input id="book" placeholder="e.g. bet365"></div></div>
-<label>Markets</label><select id="mk"><option value="">Automatic</option><option value="h2h">Match result</option><option value="totals">Total goals</option></select>
+<label>Markets</label><select id="mk"><option value="">Automatic</option><option value="h2h">Match result</option><option value="totals">Total goals</option><option value="btts">Both teams to score</option><option value="double_chance">Double chance</option><option value="draw_no_bet">Draw no bet</option></select>
 <label>Leagues</label><div class="chips" id="lg"></div>
-<button onclick="gen()">Build accumulator</button><div id="err" class="warn"></div></div>
+<button class="go" onclick="gen()">Build accumulator</button><div id="err" class="err"></div></div>
 <div id="out"></div></section>
-<section id="p2" hidden></section></main>
+<section id="p2" hidden></section>
+<section id="p3" hidden><div class="panel"><b style="font:800 20px var(--disp)">Help / Understand the site</b><div style="color:var(--mut)">Type a word, or tap any term.</div><input id="q" placeholder="Search e.g. tolerance, EV, BTTS" oninput="gl()" style="margin-top:10px"></div><div id="gl"></div></section>
+</main>
+<footer>made by 🅵🅾🅻🅴🆇</footer>
 <script>
+const G=[
+["Target total odds","The combined decimal odds you want. Each leg's odds are multiplied together, e.g. 1.40 x 1.50 x 1.60 = 3.36."],
+["Decimal odds","The price format used here. 2.00 returns double your stake (stake included). Implied chance = 1 divided by the odds."],
+["Start date","The first day the site looks for matches. Default is today. Matches already started are never used."],
+["Search days ahead","If today's matches can't make your target, the site adds the next day, then the next, up to this limit. Legs from later days show a +1d, +2d tag."],
+["Min probability","The lowest chance (in %) a single selection must have to be considered. Higher = safer legs but fewer options."],
+["Max selections","The most legs allowed in the accumulator."],
+["Tolerance","How far the combined odds may land from your target. 5% on 5.00 allows 4.75 to 5.25. Wider tolerance makes a result easier to find."],
+["Bookmaker key","Leave blank to use the best price across bookmakers. Type one bookmaker's key (e.g. bet365) to use only its prices."],
+["Markets","Which bet types the site may use. Automatic uses all that have real odds."],
+["Leagues","Only these five are used: Premier League, La Liga, Serie A, Bundesliga, Ligue 1. Tap to turn one off."],
+["Match Result","Who wins after 90 minutes: home win, draw or away win."],
+["Total Goals","Over/Under a goal line. Over 2.5 means 3 or more goals in the match; Under 2.5 means 2 or fewer."],
+["BTTS","Both Teams To Score. Yes = each team scores at least once. No = at least one team fails to score."],
+["Double Chance","Covers two of three results: Home or Draw, Draw or Away, Home or Away. Safer, lower odds."],
+["Draw No Bet","Pick a team to win. If the match is a draw your stake is returned."],
+["Combined odds","The big number: all leg odds multiplied together."],
+["FOLEX probability","The model's estimated chance for a leg: a goals model (Dixon-Coles) on recent results, blended with the bookmakers' margin-free probability."],
+["Market probability","The chance implied by bookmaker prices after removing their margin."],
+["Edge","FOLEX probability minus market probability, in percentage points. Positive means the model rates it likelier than the market does. It is an estimate, not proof."],
+["EV","Expected Value = probability x odds - 1. Positive means profitable on average if the probabilities are right. Most accumulators come out negative."],
+["Confidence","Low, Medium or High based on how much match data the teams have and how likely the leg is."],
+["All-win probability","Estimated chance every leg wins. It is low even when each leg looks likely, because the chances multiply. 5 legs at 70% each is about 17%."],
+["Risk","Very high, High, Moderate or Lower, based on the all-win probability."],
+["Closest alternative","Shown when your target can't be reached within your quality limits and search days. It's the nearest qualifying accumulator, not a match for your target."],
+["Odds verified","The time prices were re-checked with the bookmaker feed before showing the result. Prices can still move afterwards."],
+["Regenerate","Build another accumulator with the same settings."],
+["Remove & regenerate","Drops that match and builds a new accumulator without it."],
+["Save","Stores the accumulator under the Saved tab. On the free hosting plan, saved items reset when the site redeploys."],
+["Demo mode","If the yellow banner shows, odds are synthetic and not real. Add the odds API key for real data."],
+["Guarantee","Nothing here is guaranteed. Probabilities are estimates and any bet can lose. 18+. Gamble responsibly."]];
 const L={epl:"Premier League",laliga:"La Liga",seriea:"Serie A",bundesliga:"Bundesliga",ligue1:"Ligue 1"};let on=new Set(Object.keys(L)),excl=[],last=null;
 const $=i=>document.getElementById(i);$("start").value=new Date().toISOString().slice(0,10);
 [2,3,5,10,20,50,100].forEach(v=>{const s=document.createElement("span");s.textContent=v.toFixed(2);s.onclick=()=>$("target").value=v;$("tg").append(s)});
 Object.entries(L).forEach(([k,v])=>{const s=document.createElement("span");s.textContent=v;s.className="on";s.onclick=()=>{on.has(k)?on.delete(k):on.add(k);s.classList.toggle("on")};$("lg").append(s)});
 fetch("/api/health").then(r=>r.json()).then(h=>{$("prov").textContent=h.provider;$("demo").hidden=!h.demo});
-function tab(n){[1,2].forEach(i=>{$("p"+i).hidden=i!=n;$("t"+i).classList.toggle("on",i==n)});if(n==2)saved()}
+function gl(){const q=$("q").value.trim().toLowerCase();$("gl").innerHTML=G.filter(([t,d])=>!q||(t+" "+d).toLowerCase().includes(q)).map(([t,d])=>`<div class="gl" onclick="this.lastElementChild.hidden=!this.lastElementChild.hidden"><b>${t}</b><div ${q?"":"hidden"}>${d}</div></div>`).join("")||"<div style='color:var(--mut)'>No match. Try another word.</div>"}gl();
+function tab(n){[1,2,3].forEach(i=>{$("p"+i).hidden=i!=n;$("t"+i).classList.toggle("on",i==n)});if(n==2)saved()}
 async function gen(){$("err").textContent="Analysing fixtures and prices…";
 const b={target_odds:+$("target").value,start_date:$("start").value,max_days:+$("days").value,min_prob:$("minp").value/100,max_selections:+$("maxs").value,tolerance:$("tol").value/100,bookmaker:$("book").value||null,markets:$("mk").value?[$("mk").value]:null,leagues:[...on],exclude:excl};
 const r=await fetch("/api/accumulator",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});const j=await r.json();
-if(!r.ok){$("err").textContent=j.detail;$("out").innerHTML="";return}$("err").textContent="";last=j;render(j)}
-function render(j){const f=n=>(n*100).toFixed(0)+"%",dt=s=>new Date(s).toLocaleString([],{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
-$("out").innerHTML=`<div class="card"><div class="mut">Requested ${j.requested_odds.toFixed(2)} ${j.target_reached?"":'<span class="tag">closest alternative</span>'}</div><div class="big">${j.combined_odds.toFixed(2)}</div>
-<div class="mut">${j.selections} selections · all-win probability ≈ ${f(j.joint_probability)} · risk: ${j.risk} · ${j.dates.length} date(s) · ${j.bookmakers.join(", ")}</div>
-<div class="mut">Odds verified: ${j.odds_verified_at?new Date(j.odds_verified_at).toLocaleTimeString():"not re-verified"} · EV ≈ ${(j.expected_value*100).toFixed(1)}%</div>
-${j.warnings.map(w=>`<div class="warn">⚠ ${w}</div>`).join("")}
-<div class="row"><button onclick="gen()">Regenerate</button><button onclick="save()">Save</button></div></div>`+
-j.legs.map(c=>`<div class="card"><div class="leg"><div><div class="mut">${c.league_label} · ${dt(c.kickoff)} ${c.future_day>0?`<span class="tag">+${c.future_day}d</span>`:""}</div>
-<b>${c.home} v ${c.away}</b><div>${c.market_label}: ${c.label}</div></div><div style="text-align:right"><div class="odds">${c.odds.toFixed(2)}</div><div class="mut">${c.book_title}</div></div></div>
-<div class="mut">FOLEX ${f(c.p)} · market ${f(c.p_market)} · edge ${(c.edge*100).toFixed(1)}pp · ${c.confidence} confidence</div><div class="mut">${c.explanation}</div>
-<button class="s" onclick="excl.push('${c.fixture_id}');gen()">Remove & regenerate</button></div>`).join("")+
-`<div class="mut" style="padding:8px">Probabilities are estimates, not guarantees. 18+. Gamble responsibly.</div>`}
+if(!r.ok){$("err").textContent=j.detail;$("out").innerHTML="";return}$("err").textContent="";last=j;render(j);$("out").scrollIntoView({behavior:"smooth"})}
+function render(j){const f=n=>Math.round(n*100),dt=s=>new Date(s),
+day=s=>dt(s).toLocaleDateString([],{weekday:"short",day:"numeric",month:"short"}),tm=s=>dt(s).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+const dg=j.combined_odds.toFixed(2).split("").map((c,i)=>`<div class="d${c=="."?" dot":""}" style="--i:${i}">${c}</div>`).join("");
+$("out").innerHTML=`<div class="sb"><small>Requested ${j.requested_odds.toFixed(2)}${j.target_reached?"":" · closest alternative"}</small><div class="digits">${dg}</div>
+<div class="stats"><div class="ring" style="--p:${f(j.joint_probability)}"><b>${f(j.joint_probability)}%</b></div><div class="stat"><b>${j.selections}</b><small>legs, ${j.dates.length} date(s)</small></div><div class="stat"><b>${j.risk}</b><small>risk, all must win</small></div></div>
+<div style="color:var(--mut);font-size:13px;margin-top:12px">Bookmakers: ${j.bookmakers.join(", ")}<br>Odds verified: ${j.odds_verified_at?new Date(j.odds_verified_at).toLocaleTimeString():"not re-verified"}<br>Expected value: ${(j.expected_value*100).toFixed(1)}%</div>
+${j.warnings.map(w=>`<div class="note">${w}</div>`).join("")}
+<div class="row"><button class="ghost" onclick="gen()">Regenerate</button><button class="ghost" onclick="save()">Save</button></div></div>`+
+j.legs.map(c=>`<div class="tix"><div class="k"><span>${day(c.kickoff)}</span><b>${tm(c.kickoff)}</b>${c.future_day>0?`<span class="fut">+${c.future_day}d</span>`:""}</div>
+<div class="m"><small>${c.league_label}</small><h3>${c.home} v ${c.away}</h3><span class="pick">${c.label}</span><span class="pill ${c.confidence}">${c.confidence}</span></div>
+<div class="o"><b>${c.odds.toFixed(2)}</b><small>${c.book_title}</small></div>
+<div class="bars"><div class="bar"><span>FOLEX</span><i><s style="width:${f(c.p)}%"></s></i><span>${f(c.p)}%</span></div><div class="bar mk"><span>Market</span><i><s style="width:${f(c.p_market)}%"></s></i><span>${f(c.p_market)}%</span></div></div>
+<details><summary>Why this pick · edge ${(c.edge*100).toFixed(1)}pp</summary>${c.explanation}<br><button class="ghost" style="margin-top:8px" onclick="excl.push('${c.fixture_id}');gen()">Remove and rebuild</button></details></div>`).join("")+
+`<div style="color:var(--mut);font-size:13px;padding:6px">Probabilities are estimates, not guarantees. 18+. Gamble responsibly.</div>`}
 async function save(){await fetch("/api/saved",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(last)});alert("Saved")}
-async function saved(){const r=await (await fetch("/api/saved")).json();$("p2").innerHTML=r.map(s=>`<div class="card"><b>${s.combined_odds.toFixed(2)}</b> · ${s.selections} legs · ${s.created}<div class="mut">${s.legs.map(l=>l.home+" v "+l.away+": "+l.label+" @"+l.odds).join("<br>")}</div><button class="s" onclick="fetch('/api/saved/${s.id}',{method:'DELETE'}).then(saved)">Delete</button></div>`).join("")||"<div class='mut'>Nothing saved yet.</div>"}
+async function saved(){const r=await (await fetch("/api/saved")).json();$("p2").innerHTML=r.map(s=>`<div class="panel"><b style="font:700 26px var(--num);color:var(--amber)">${s.combined_odds.toFixed(2)}</b> <span style="color:var(--mut)">${s.selections} legs, saved ${s.created}</span><div style="color:var(--mut);margin-top:6px">${s.legs.map(l=>l.home+" v "+l.away+": "+l.label+" @"+l.odds).join("<br>")}</div><button class="ghost" style="margin-top:10px" onclick="fetch('/api/saved/${s.id}',{method:'DELETE'}).then(saved)">Delete</button></div>`).join("")||"<div style='color:var(--mut)'>Nothing saved yet. Build an accumulator and tap Save.</div>"}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js");
 </script></body></html>
