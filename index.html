@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FOLEX MATCHIQ</title><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#00c853">
+<style>
+:root{--bg:#070b09;--card:#0f1613;--line:#1c2a23;--fg:#e8f1ec;--mut:#8aa397;--g:#00c853}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
+header{padding:16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+h1{margin:0;font-size:18px;letter-spacing:.08em}h1 b{color:var(--g)}main{max-width:760px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;animation:in .3s}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+label{display:block;color:var(--mut);font-size:12px;margin:10px 0 4px}input,select,button{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0a100d;color:var(--fg);font:inherit}
+button{background:var(--g);color:#032b12;font-weight:700;border:0;cursor:pointer;margin-top:12px}button.s{background:#14211b;color:var(--fg);width:auto;padding:6px 10px;margin:0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.chips{display:flex;gap:6px;flex-wrap:wrap}.chips span{padding:6px 10px;border:1px solid var(--line);border-radius:99px;cursor:pointer;font-size:13px}.chips .on{background:#0d3b20;border-color:var(--g)}
+.big{font-size:44px;font-weight:800;color:var(--g)}.mut{color:var(--mut);font-size:13px}.tag{font-size:11px;padding:2px 8px;border-radius:99px;background:#3b2d00;color:#ffc94d}.warn{color:#ffc94d;font-size:13px}.demo{background:#3b2d00;color:#ffc94d;padding:8px 16px;text-align:center;font-size:13px}
+.leg{display:flex;justify-content:space-between;gap:10px}.odds{font-weight:800;font-size:20px}nav{display:flex;gap:8px;margin-bottom:12px}nav button{margin:0;background:#14211b;color:var(--fg)}nav button.on{background:var(--g);color:#032b12}
+</style></head><body>
+<div id="demo" class="demo" hidden>DEMO MODE: synthetic fixtures and odds. Add ODDS_API_KEY for real data.</div>
+<header><h1>FOLEX <b>MATCHIQ</b></h1><span class="mut" id="prov"></span></header>
+<main>
+<nav><button id="t1" class="on" onclick="tab(1)">Builder</button><button id="t2" onclick="tab(2)">Saved</button></nav>
+<section id="p1">
+<div class="card"><h2 style="margin:0 0 4px">Pick your odds. We pick the matches.</h2><div class="mut">Top-5 league fixtures, real bookmaker prices, Dixon-Coles probabilities. Searches day by day until a qualifying accumulator fits your target.</div>
+<label>Target total odds</label><div class="chips" id="tg"></div><input id="target" type="number" step="0.01" value="5">
+<div class="row"><div><label>Start date</label><input id="start" type="date"></div><div><label>Search days ahead</label><input id="days" type="number" value="7" min="0" max="21"></div>
+<div><label>Min probability (%)</label><input id="minp" type="number" value="55"></div><div><label>Max selections</label><input id="maxs" type="number" value="8"></div>
+<div><label>Tolerance (%)</label><input id="tol" type="number" value="5"></div><div><label>Bookmaker key (blank = best odds)</label><input id="book" placeholder="e.g. bet365"></div></div>
+<label>Markets</label><select id="mk"><option value="">Automatic</option><option value="h2h">Match result</option><option value="totals">Total goals</option></select>
+<label>Leagues</label><div class="chips" id="lg"></div>
+<button onclick="gen()">Build accumulator</button><div id="err" class="warn"></div></div>
+<div id="out"></div></section>
+<section id="p2" hidden></section></main>
+<script>
+const L={epl:"Premier League",laliga:"La Liga",seriea:"Serie A",bundesliga:"Bundesliga",ligue1:"Ligue 1"};let on=new Set(Object.keys(L)),excl=[],last=null;
+const $=i=>document.getElementById(i);$("start").value=new Date().toISOString().slice(0,10);
+[2,3,5,10,20,50,100].forEach(v=>{const s=document.createElement("span");s.textContent=v.toFixed(2);s.onclick=()=>$("target").value=v;$("tg").append(s)});
+Object.entries(L).forEach(([k,v])=>{const s=document.createElement("span");s.textContent=v;s.className="on";s.onclick=()=>{on.has(k)?on.delete(k):on.add(k);s.classList.toggle("on")};$("lg").append(s)});
+fetch("/api/health").then(r=>r.json()).then(h=>{$("prov").textContent=h.provider;$("demo").hidden=!h.demo});
+function tab(n){[1,2].forEach(i=>{$("p"+i).hidden=i!=n;$("t"+i).classList.toggle("on",i==n)});if(n==2)saved()}
+async function gen(){$("err").textContent="Analysing fixtures and prices…";
+const b={target_odds:+$("target").value,start_date:$("start").value,max_days:+$("days").value,min_prob:$("minp").value/100,max_selections:+$("maxs").value,tolerance:$("tol").value/100,bookmaker:$("book").value||null,markets:$("mk").value?[$("mk").value]:null,leagues:[...on],exclude:excl};
+const r=await fetch("/api/accumulator",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});const j=await r.json();
+if(!r.ok){$("err").textContent=j.detail;$("out").innerHTML="";return}$("err").textContent="";last=j;render(j)}
+function render(j){const f=n=>(n*100).toFixed(0)+"%",dt=s=>new Date(s).toLocaleString([],{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+$("out").innerHTML=`<div class="card"><div class="mut">Requested ${j.requested_odds.toFixed(2)} ${j.target_reached?"":'<span class="tag">closest alternative</span>'}</div><div class="big">${j.combined_odds.toFixed(2)}</div>
+<div class="mut">${j.selections} selections · all-win probability ≈ ${f(j.joint_probability)} · risk: ${j.risk} · ${j.dates.length} date(s) · ${j.bookmakers.join(", ")}</div>
+<div class="mut">Odds verified: ${j.odds_verified_at?new Date(j.odds_verified_at).toLocaleTimeString():"not re-verified"} · EV ≈ ${(j.expected_value*100).toFixed(1)}%</div>
+${j.warnings.map(w=>`<div class="warn">⚠ ${w}</div>`).join("")}
+<div class="row"><button onclick="gen()">Regenerate</button><button onclick="save()">Save</button></div></div>`+
+j.legs.map(c=>`<div class="card"><div class="leg"><div><div class="mut">${c.league_label} · ${dt(c.kickoff)} ${c.future_day>0?`<span class="tag">+${c.future_day}d</span>`:""}</div>
+<b>${c.home} v ${c.away}</b><div>${c.market_label}: ${c.label}</div></div><div style="text-align:right"><div class="odds">${c.odds.toFixed(2)}</div><div class="mut">${c.book_title}</div></div></div>
+<div class="mut">FOLEX ${f(c.p)} · market ${f(c.p_market)} · edge ${(c.edge*100).toFixed(1)}pp · ${c.confidence} confidence</div><div class="mut">${c.explanation}</div>
+<button class="s" onclick="excl.push('${c.fixture_id}');gen()">Remove & regenerate</button></div>`).join("")+
+`<div class="mut" style="padding:8px">Probabilities are estimates, not guarantees. 18+. Gamble responsibly.</div>`}
+async function save(){await fetch("/api/saved",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(last)});alert("Saved")}
+async function saved(){const r=await (await fetch("/api/saved")).json();$("p2").innerHTML=r.map(s=>`<div class="card"><b>${s.combined_odds.toFixed(2)}</b> · ${s.selections} legs · ${s.created}<div class="mut">${s.legs.map(l=>l.home+" v "+l.away+": "+l.label+" @"+l.odds).join("<br>")}</div><button class="s" onclick="fetch('/api/saved/${s.id}',{method:'DELETE'}).then(saved)">Delete</button></div>`).join("")||"<div class='mut'>Nothing saved yet.</div>"}
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js");
+</script></body></html>

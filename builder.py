@@ -1,0 +1,116 @@
+import math, os
+from collections import defaultdict
+from datetime import datetime, timezone, timedelta, date
+from providers import LEAGUES
+
+BLEND = float(os.getenv("MARKET_BLEND", 0.3))
+MKT_LABEL = {"h2h": "Match Result", "totals": "Total Goals"}
+
+def _label(c):
+    if c["market"] == "h2h": return {"home": f"{c['home']} to win", "away": f"{c['away']} to win", "draw": "Draw"}[c["selection"]]
+    return f"{'Over' if c['selection']=='over' else 'Under'} {c['line']} goals"
+
+def candidates(fx, model, cfg):
+    """Turn one fixture's real quotes + model probabilities into scored candidate legs."""
+    h, a = model.resolve(fx["home"]), model.resolve(fx["away"])
+    if not (h and a and model.usable(h, a)): return []
+    groups = defaultdict(list)                       # (book, market, line) -> quotes
+    for q in fx["quotes"]: groups[(q["book"], q["market"], q["line"])].append(q)
+    nv = defaultdict(list)                           # margin-removed probs per outcome across books
+    for (_, mk, ln), qs in groups.items():
+        if len(qs) != (3 if mk == "h2h" else 2): continue
+        ov = sum(1 / q["price"] for q in qs)
+        for q in qs: nv[(mk, q["selection"], ln)].append(1 / q["price"] / ov)
+    best = {}
+    for q in fx["quotes"]:
+        if cfg.bookmaker and q["book"] != cfg.bookmaker: continue
+        k = (q["market"], q["selection"], q["line"])
+        if k not in best or q["price"] > best[k]["price"]: best[k] = q
+    out = []
+    lh, la = model.lambdas(h, a)
+    for (mk, sel, ln), q in best.items():
+        if cfg.markets and mk not in cfg.markets: continue
+        if mk == "totals" and ln not in (0.5, 1.5, 2.5, 3.5, 4.5): continue
+        pm = model.prob(h, a, mk, sel, ln); pk = nv.get((mk, sel, ln))
+        if pm is None or not pk: continue
+        pk = sum(pk) / len(pk); p = (1 - BLEND) * pm + BLEND * pk       # market-anchored calibration
+        ev, edge = p * q["price"] - 1, p - pk
+        games = min(model.games[h], model.games[a])
+        if p < cfg.min_prob or ev < cfg.min_ev: continue
+        c = dict(fixture_id=fx["id"], league=fx["league"], league_label=LEAGUES[fx["league"]][2], home=fx["home"], away=fx["away"],
+                 kickoff=fx["kickoff"].isoformat(), market=mk, market_label=MKT_LABEL[mk], selection=sel, line=ln,
+                 odds=q["price"], book=q["book"], book_title=q["book_title"], updated=q["updated"],
+                 p_model=round(pm, 4), p_market=round(pk, 4), p=round(p, 4), edge=round(edge, 4), ev=round(ev, 4),
+                 games=games, confidence="High" if games >= 25 and p >= .65 else "Medium" if games >= 15 else "Low",
+                 explanation=f"Dixon-Coles xG {lh:.2f}-{la:.2f}; model {pm:.0%}, de-margined market {pk:.0%}, blended {p:.0%}.")
+        c["label"] = _label(c); out.append(c)
+    return out
+
+def solve(pool, target, tol, max_sel):
+    """DP over fixtures (<=1 leg each): maximise sum(log p)+2*edge subject to product of odds ~ target."""
+    by = defaultdict(list)
+    for c in pool: by[c["fixture_id"]].append(c)
+    hi = target * (1 + tol) * 1.0001
+    states = {(0, 0): (0.0, 1.0, ())}
+    for opts in by.values():
+        new = dict(states)
+        for (n, _), (sc, pr, legs) in states.items():
+            if n >= max_sel: continue
+            for c in opts:
+                p2 = pr * c["odds"]
+                if p2 > hi: continue
+                k = (n + 1, round(math.log(p2) * 400)); s2 = sc + math.log(c["p"]) + 2 * c["edge"]
+                if k not in new or new[k][0] < s2: new[k] = (s2, p2, legs + (c,))
+        states = new
+    sols = [(s, p, l) for (n, _), (s, p, l) in states.items() if n]
+    if not sols: return None, False
+    ok = [x for x in sols if abs(x[1] / target - 1) <= tol]
+    if ok: return max(ok, key=lambda x: x[0]), True
+    return min(sols, key=lambda x: (abs(math.log(x[1] / target)), -x[0])), False
+
+def _pack(sol, hit, cfg, start, day, provider, verified_at):
+    _, prod, legs = sol
+    legs = sorted(legs, key=lambda c: c["kickoff"])
+    joint = math.prod(c["p"] for c in legs) * (1 - 0.01 * (len(legs) - 1))   # haircut for unmodelled correlation
+    for c in legs:
+        d = datetime.fromisoformat(c["kickoff"]).date()
+        c["date"], c["future_day"] = d.isoformat(), (d - start).days
+    teams = [t for c in legs for t in (c["home"], c["away"])]
+    w = ["Accumulators can have a low combined probability even when every leg looks likely."]
+    if len(set(teams)) < len(teams): w.append("A team appears in more than one leg: results may be correlated.")
+    if any(c["games"] < 15 for c in legs): w.append("Some legs rest on limited match data.")
+    if not hit: w.append(f"Target {cfg.target_odds} could not be reached within quality limits and {cfg.max_days} days; this is the closest qualifying alternative.")
+    if provider.demo: w.append("DEMO MODE: synthetic fixtures and odds. Not real prices.")
+    risk = "Very high" if joint < .10 else "High" if joint < .25 else "Moderate" if joint < .45 else "Lower"
+    return dict(target_reached=hit, requested_odds=cfg.target_odds, combined_odds=round(prod, 2), selections=len(legs),
+                joint_probability=round(joint, 4), expected_value=round(joint * prod - 1, 4), risk=risk, days_searched=day + 1,
+                dates=sorted({c["date"] for c in legs}), bookmakers=sorted({c["book_title"] for c in legs}),
+                odds_verified_at=verified_at, provider=provider.name, demo=provider.demo, warnings=w, legs=legs)
+
+def build(cfg, provider, models):
+    now = datetime.now(timezone.utc); start = cfg.start_date or now.date()
+    fixtures = {l: provider.fixtures(l) for l in cfg.leagues if l in LEAGUES}
+    def pool(day, fixtures):
+        lim = start + timedelta(days=day); out = []
+        for l, fl in fixtures.items():
+            m = models.get(l)
+            for fx in fl:
+                d = fx["kickoff"].date()
+                if fx["kickoff"] > now and start <= d <= lim and fx["id"] not in cfg.exclude:
+                    out += candidates(fx, m, cfg)
+        return out
+    closest = None
+    for day in range(cfg.max_days + 1):           # one calendar day at a time
+        sol, hit = solve(pool(day, fixtures), cfg.target_odds, cfg.tolerance, cfg.max_selections)
+        if sol and hit:
+            verified = None
+            if cfg.verify and not provider.demo:   # refresh odds for leagues used, then re-solve
+                for l in {c["league"] for c in sol[2]}: fixtures[l] = provider.fixtures(l, force=True)
+                verified = datetime.now(timezone.utc).isoformat()
+                sol2, hit2 = solve(pool(day, fixtures), cfg.target_odds, cfg.tolerance, cfg.max_selections)
+                if sol2 and hit2: sol = sol2
+                else: return _pack(sol2, False, cfg, start, day, provider, verified) if sol2 else dict(error="Prices moved during verification; no qualifying accumulator remains.")
+            return _pack(sol, True, cfg, start, day, provider, verified)
+        if sol: closest = (sol, day)
+    if closest: return _pack(closest[0], False, cfg, start, closest[1], provider, None)
+    return dict(error="No qualifying selections found in the search window.")
