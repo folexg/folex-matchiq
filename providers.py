@@ -29,39 +29,65 @@ class TheOddsApi(OddsProvider):
         self.key = key; self.regions = os.getenv("ODDS_REGIONS", "eu,uk")
         self.ttl = float(os.getenv("ODDS_CACHE_MINUTES", 30)) * 60
         self.max_age = float(os.getenv("MAX_ODDS_AGE_HOURS", 6)) * 3600
-        self.cache, self.remaining = {}, None
+        self.extra = [m for m in os.getenv("ODDS_EXTRA_MARKETS", "btts,double_chance,draw_no_bet").split(",") if m]
+        self.extra_regions = os.getenv("ODDS_EXTRA_REGIONS", "uk")
+        self.extra_days = int(os.getenv("ODDS_EXTRA_DAYS", 3))
+        self.extra_ttl = float(os.getenv("ODDS_EXTRA_CACHE_MINUTES", 360)) * 60
+        self.cache, self.xcache, self.remaining = {}, {}, None
+
+    def _get(self, url, params):
+        r = httpx.get(url, timeout=30, params={"apiKey": self.key, "oddsFormat": "decimal", **params})
+        self.remaining = r.headers.get("x-requests-remaining", self.remaining)
+        if r.status_code == 401: raise ProviderError("Odds API key rejected")
+        if r.status_code == 429: raise ProviderError("Odds API rate/quota limit reached")
+        return r
+
+    def _quotes(self, ev, now):
+        quotes, H, A = [], ev["home_team"], ev["away_team"]
+        for b in ev.get("bookmakers", []):
+            for m in b.get("markets", []):
+                upd = _ts(m.get("last_update") or b["last_update"])
+                if (now - upd).total_seconds() > self.max_age: continue   # outdated price
+                mk = m["key"]
+                for o in m["outcomes"]:
+                    if not o.get("price") or o["price"] <= 1.0: continue   # suspended/invalid
+                    n, sel, line = o["name"], None, None
+                    if mk == "h2h": sel = "draw" if n == "Draw" else "home" if n == H else "away"
+                    elif mk == "totals": sel, line = n.lower(), o.get("point")
+                    elif mk == "btts": sel = n.lower() if n.lower() in ("yes", "no") else None
+                    elif mk == "draw_no_bet": sel = "home" if n == H else "away" if n == A else None
+                    elif mk == "double_chance":
+                        d, h, a = "draw" in n.lower(), H in n, A in n
+                        sel = "1x" if d and h else "x2" if d and a else "12" if h and a else None
+                    if sel is None or (mk == "totals" and line is None): continue   # unparseable: skip, never guess
+                    quotes.append(dict(book=b["key"], book_title=b["title"], market=mk, selection=sel, line=line,
+                                       price=float(o["price"]), updated=upd.isoformat()))
+        return quotes
+
+    def _extras(self, sport, fx, now, force):
+        if not self.extra or (fx["kickoff"] - now).days >= self.extra_days: return []
+        hit = self.xcache.get(fx["id"])
+        if hit and not force and time.time() - hit[0] < self.extra_ttl: return hit[1]
+        r = self._get(f"https://api.the-odds-api.com/v4/sports/{sport}/events/{fx['id']}/odds",
+                      {"regions": self.extra_regions, "markets": ",".join(self.extra)})
+        if r.status_code >= 400: log.warning("extra markets %s: HTTP %s", fx["id"], r.status_code); return []
+        ev = r.json(); ev.setdefault("home_team", fx["home"]); ev.setdefault("away_team", fx["away"])
+        q = self._quotes(ev, now); self.xcache[fx["id"]] = (time.time(), q); return q
 
     def fixtures(self, league, force=False):
         hit = self.cache.get(league)
         if hit and not force and time.time() - hit[0] < self.ttl: return hit[1]
         sport = LEAGUES[league][0]
-        r = httpx.get(f"https://api.the-odds-api.com/v4/sports/{sport}/odds", timeout=30, params={
-            "apiKey": self.key, "regions": self.regions, "markets": "h2h,totals", "oddsFormat": "decimal"})
-        self.remaining = r.headers.get("x-requests-remaining")
-        if r.status_code == 401: raise ProviderError("Odds API key rejected")
-        if r.status_code == 429: raise ProviderError("Odds API rate/quota limit reached")
+        r = self._get(f"https://api.the-odds-api.com/v4/sports/{sport}/odds", {"regions": self.regions, "markets": "h2h,totals"})
         if r.status_code >= 400: raise ProviderError(f"Odds API error {r.status_code}")
         log.info("odds %s fetched, credits remaining %s", league, self.remaining)
         out, now = [], datetime.now(timezone.utc)
         for ev in r.json():
             ko = _ts(ev["commence_time"])
             if ko <= now: continue            # never treat started/completed games as upcoming
-            quotes = []
-            for b in ev.get("bookmakers", []):
-                for m in b.get("markets", []):
-                    upd = _ts(m.get("last_update") or b["last_update"])
-                    if (now - upd).total_seconds() > self.max_age: continue   # outdated price
-                    for o in m["outcomes"]:
-                        if not o.get("price") or o["price"] <= 1.0: continue   # suspended/invalid
-                        if m["key"] == "h2h":
-                            sel = "draw" if o["name"] == "Draw" else "home" if o["name"] == ev["home_team"] else "away"
-                            line = None
-                        elif m["key"] == "totals":
-                            sel, line = o["name"].lower(), o.get("point")
-                        else: continue
-                        quotes.append(dict(book=b["key"], book_title=b["title"], market=m["key"], selection=sel,
-                                           line=line, price=float(o["price"]), updated=upd.isoformat()))
-            out.append(dict(id=ev["id"], league=league, home=ev["home_team"], away=ev["away_team"], kickoff=ko, quotes=quotes))
+            fx = dict(id=ev["id"], league=league, home=ev["home_team"], away=ev["away_team"], kickoff=ko, quotes=self._quotes(ev, now))
+            fx["quotes"] += self._extras(sport, fx, now, force)
+            out.append(fx)
         self.cache[league] = (time.time(), out)
         return out
 

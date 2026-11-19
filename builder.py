@@ -4,10 +4,13 @@ from datetime import datetime, timezone, timedelta, date
 from providers import LEAGUES
 
 BLEND = float(os.getenv("MARKET_BLEND", 0.3))
-MKT_LABEL = {"h2h": "Match Result", "totals": "Total Goals"}
+MKT_LABEL = {"h2h": "Match Result", "totals": "Total Goals", "btts": "Both Teams To Score", "double_chance": "Double Chance", "draw_no_bet": "Draw No Bet"}
 
 def _label(c):
     if c["market"] == "h2h": return {"home": f"{c['home']} to win", "away": f"{c['away']} to win", "draw": "Draw"}[c["selection"]]
+    if c["market"] == "btts": return "BTTS " + c["selection"].capitalize()
+    if c["market"] == "double_chance": return {"1x": f"{c['home']} or Draw", "x2": f"Draw or {c['away']}", "12": f"{c['home']} or {c['away']}"}[c["selection"]]
+    if c["market"] == "draw_no_bet": return f"{c['home'] if c['selection']=='home' else c['away']} (Draw No Bet)"
     return f"{'Over' if c['selection']=='over' else 'Under'} {c['line']} goals"
 
 def candidates(fx, model, cfg):
@@ -18,7 +21,7 @@ def candidates(fx, model, cfg):
     for q in fx["quotes"]: groups[(q["book"], q["market"], q["line"])].append(q)
     nv = defaultdict(list)                           # margin-removed probs per outcome across books
     for (_, mk, ln), qs in groups.items():
-        if len(qs) != (3 if mk == "h2h" else 2): continue
+        if len(qs) != (3 if mk in ("h2h", "double_chance") else 2): continue
         ov = sum(1 / q["price"] for q in qs)
         for q in qs: nv[(mk, q["selection"], ln)].append(1 / q["price"] / ov)
     best = {}

@@ -115,6 +115,13 @@ class LeagueModel:
         if market == "totals" and line is not None:
             over = g[np.add.outer(range(n), range(n)) > line].sum()
             return float(over if sel == "over" else 1 - over)
+        ph, pd, pa = np.tril(g, -1).sum(), np.trace(g), np.triu(g, 1).sum()
+        if market == "btts":
+            y = float(g[1:, 1:].sum()); return y if sel == "yes" else 1 - y
+        if market == "double_chance":
+            return float({"1x": ph + pd, "x2": pd + pa, "12": ph + pa}[sel])
+        if market == "draw_no_bet":
+            return float(ph / (ph + pa) if sel == "home" else pa / (ph + pa))
         return None
 
 class Models:
