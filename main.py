@@ -20,9 +20,9 @@ class Cfg(BaseModel):
     start_date: date | None = None
     bookmaker: str | None = None
     markets: list[str] | None = None
-    min_prob: float = 0.55
+    min_prob: float = 0.67
     min_ev: float = -0.02
-    max_selections: int = 8
+    max_selections: int = 25
     max_days: int = 7
     tolerance: float = 0.05
     leagues: list[str] = list(LEAGUES)
