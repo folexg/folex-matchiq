@@ -72,8 +72,8 @@ footer{text-align:center;padding:18px 16px 36px;color:var(--mut);font-size:13px}
 <div class="board"><input id="target" type="number" step="0.01" value="5" inputmode="decimal"><span>decimal odds</span></div>
 <div class="chips" id="tg" style="margin-top:10px"></div>
 <div class="grid"><div><label>Start date</label><input id="start" type="date"></div><div><label>Search days ahead</label><input id="days" type="number" value="7" min="0" max="21"></div>
-<div><label>Min probability (%)</label><input id="minp" type="number" value="55"></div><div><label>Max selections</label><input id="maxs" type="number" value="8"></div>
-<div><label>Tolerance (%)</label><input id="tol" type="number" value="5"></div><div><label>Bookmaker key (blank = best odds)</label><input id="book" placeholder="e.g. bet365"></div></div>
+<div><label>Min probability (%)</label><input id="minp" type="number" value="67"></div><div><label>Max selections</label><input id="maxs" type="number" value="25"></div>
+<div><label>Tolerance (%)</label><input id="tol" type="number" value="5"></div></div>
 <label>Markets</label><select id="mk"><option value="">Automatic</option><option value="h2h">Match result</option><option value="totals">Total goals</option><option value="btts">Both teams to score</option><option value="double_chance">Double chance</option><option value="draw_no_bet">Draw no bet</option></select>
 <label>Leagues</label><div class="chips" id="lg"></div>
 <button class="go" onclick="gen()">Build accumulator</button><div id="err" class="err"></div></div>
@@ -91,7 +91,6 @@ const G=[
 ["Min probability","The lowest chance (in %) a single selection must have to be considered. Higher = safer legs but fewer options."],
 ["Max selections","The most legs allowed in the accumulator."],
 ["Tolerance","How far the combined odds may land from your target. 5% on 5.00 allows 4.75 to 5.25. Wider tolerance makes a result easier to find."],
-["Bookmaker key","Leave blank to use the best price across bookmakers. Type one bookmaker's key (e.g. bet365) to use only its prices."],
 ["Markets","Which bet types the site may use. Automatic uses all that have real odds."],
 ["Leagues","Only these five are used: Premier League, La Liga, Serie A, Bundesliga, Ligue 1. Tap to turn one off."],
 ["Match Result","Who wins after 90 minutes: home win, draw or away win."],
@@ -122,7 +121,7 @@ fetch("/api/health").then(r=>r.json()).then(h=>{$("prov").textContent=h.provider
 function gl(){const q=$("q").value.trim().toLowerCase();$("gl").innerHTML=G.filter(([t,d])=>!q||(t+" "+d).toLowerCase().includes(q)).map(([t,d])=>`<div class="gl" onclick="this.lastElementChild.hidden=!this.lastElementChild.hidden"><b>${t}</b><div ${q?"":"hidden"}>${d}</div></div>`).join("")||"<div style='color:var(--mut)'>No match. Try another word.</div>"}gl();
 function tab(n){[1,2,3].forEach(i=>{$("p"+i).hidden=i!=n;$("t"+i).classList.toggle("on",i==n)});if(n==2)saved()}
 async function gen(){$("err").textContent="Analysing fixtures and prices…";
-const b={target_odds:+$("target").value,start_date:$("start").value,max_days:+$("days").value,min_prob:$("minp").value/100,max_selections:+$("maxs").value,tolerance:$("tol").value/100,bookmaker:$("book").value||null,markets:$("mk").value?[$("mk").value]:null,leagues:[...on],exclude:excl};
+const b={target_odds:+$("target").value,start_date:$("start").value,max_days:+$("days").value,min_prob:$("minp").value/100,max_selections:+$("maxs").value,tolerance:$("tol").value/100,bookmaker:null,markets:$("mk").value?[$("mk").value]:null,leagues:[...on],exclude:excl};
 const r=await fetch("/api/accumulator",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});const j=await r.json();
 if(!r.ok){$("err").textContent=j.detail;$("out").innerHTML="";return}$("err").textContent="";last=j;render(j);$("out").scrollIntoView({behavior:"smooth"})}
 function render(j){const f=n=>Math.round(n*100),dt=s=>new Date(s),
