@@ -27,7 +27,7 @@ class Cfg(BaseModel):
     tolerance: float = 0.05
     leagues: list[str] = list(LEAGUES)
     exclude: list[str] = []
-    verify: bool = True
+    verify: bool = os.getenv("VERIFY_ODDS", "1") == "1"
 
 @app.on_event("startup")
 def warm(): threading.Thread(target=lambda: [models.get(k) for k in LEAGUES], daemon=True).start()
