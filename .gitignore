@@ -1,0 +1,4 @@
+.env
+matchiq.db
+__pycache__/
+*.pyc
