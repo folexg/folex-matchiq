@@ -84,11 +84,14 @@ def _pack(sol, hit, cfg, start, day, provider, verified_at):
     if any(c["games"] < 15 for c in legs): w.append("Some legs rest on limited match data.")
     if not hit: w.append(f"Target {cfg.target_odds} could not be reached within quality limits and {cfg.max_days} days; this is the closest qualifying alternative.")
     if provider.demo: w.append("DEMO MODE: synthetic fixtures and odds. Not real prices.")
+    meta = getattr(provider, "meta", {}); used = [meta[l] for l in {c["league"] for c in legs} if l in meta]
+    saved = min((m["fetched_at"] for m in used), default=None); stale = any(m["stale"] for m in used)
+    if stale: w.append("Odds credits unavailable: using older saved odds. Prices may have moved; check your bookmaker.")
     risk = "Very high" if joint < .10 else "High" if joint < .25 else "Moderate" if joint < .45 else "Lower"
     return dict(target_reached=hit, requested_odds=cfg.target_odds, combined_odds=round(prod, 2), selections=len(legs),
                 joint_probability=round(joint, 4), expected_value=round(joint * prod - 1, 4), risk=risk, days_searched=day + 1,
                 dates=sorted({c["date"] for c in legs}), bookmakers=sorted({c["book_title"] for c in legs}),
-                odds_verified_at=verified_at, provider=provider.name, demo=provider.demo, warnings=w, legs=legs)
+                odds_verified_at=verified_at, odds_saved_at=saved, odds_stale=stale, provider=provider.name, demo=provider.demo, warnings=w, legs=legs)
 
 def build(cfg, provider, models):
     now = datetime.now(timezone.utc); start = cfg.start_date or now.date()
