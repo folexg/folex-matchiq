@@ -57,6 +57,8 @@ button.ghost{padding:9px 14px;border-radius:12px;border:1.5px solid var(--line);
 details{grid-column:1/-1;border-top:1px solid var(--line);padding:9px 14px;font-size:13px;color:var(--mut)}summary{cursor:pointer}
 .row{display:flex;gap:8px;margin-top:6px}.row .ghost{flex:1}
 .gl{background:var(--turf2);border:1.5px solid var(--line);border-radius:14px;padding:13px 15px;margin-bottom:8px;cursor:pointer}.gl b{font:800 16px var(--disp)}.gl div{color:var(--mut);margin-top:6px}
+#rfb{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:30px;height:30px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--turf2);color:var(--mut);font-size:15px;line-height:1;opacity:.6;cursor:pointer;z-index:5}#rfb:hover{opacity:1}
+dialog{background:var(--turf2);color:var(--chalk);border:1.5px solid var(--line);border-radius:18px;padding:18px;width:min(92vw,340px)}dialog::backdrop{background:rgba(0,0,0,.6)}
 footer{text-align:center;padding:18px 16px 36px;color:var(--mut);font-size:13px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:380px){.d{min-width:36px;height:58px;font-size:38px}}
@@ -76,11 +78,13 @@ footer{text-align:center;padding:18px 16px 36px;color:var(--mut);font-size:13px}
 <div><label>Tolerance (%)</label><input id="tol" type="number" value="5"></div></div>
 <label>Markets</label><select id="mk"><option value="">Automatic</option><option value="h2h">Match result</option><option value="totals">Total goals</option><option value="btts">Both teams to score</option><option value="double_chance">Double chance</option><option value="draw_no_bet">Draw no bet</option></select>
 <label>Leagues</label><div class="chips" id="lg"></div>
-<button class="go" onclick="gen()">Build accumulator</button><div id="err" class="err"></div></div>
+<button class="go" onclick="gen()">Build accumulator</button><div id="err" class="err"></div><div id="ost" style="color:var(--mut);font-size:12px;margin-top:8px"></div></div>
 <div id="shbanner"></div><div id="out"></div></section>
 <section id="p2" hidden></section>
 <section id="p3" hidden><div class="panel"><b style="font:800 20px var(--disp)">Help / Understand the site</b><div style="color:var(--mut)">Type a word, or tap any term.</div><input id="q" placeholder="Search e.g. tolerance, EV, BTTS" oninput="gl()" style="margin-top:10px"></div><div id="gl"></div></section>
 </main>
+<button id="rfb" title="Refresh odds" aria-label="Refresh odds" onclick="rfOpen()">&#x27F3;</button>
+<dialog id="rf"><b style="font:800 18px var(--disp)">Refresh odds</b><div id="rfs" style="color:var(--mut);font-size:13px;margin:6px 0 10px"></div><input id="rfp" type="password" placeholder="Password" autocomplete="off"><div class="row"><button class="ghost" onclick="rf.close()">Close</button><button class="ghost" id="rfg" onclick="rfGo()">Refresh now</button></div></dialog>
 <footer>made by 🅵🅾🅻🅴🆇<br><a href="mailto:suiifolex@gmail.com" style="color:var(--go)">suiifolex@gmail.com</a></footer>
 <script>
 const G=[
@@ -113,7 +117,8 @@ const G=[
 ["Save","Stores the accumulator under the Saved tab. On the free hosting plan, saved items reset when the site redeploys."],
 ["Demo mode","If the yellow banner shows, odds are synthetic and not real. Add the odds API key for real data."],
 ["Share link","Creates a link to this accumulator as it is now. Anyone with the link sees a snapshot of the picks and odds, and the odds may have moved since."],
-["Safer version","Built from the accumulator on screen with no new data: Over lines drop by one (Over 2.5 becomes Over 1.5), Under lines rise by one, and legs rated Low confidence are removed. Odds are not shown, so check real prices with your bookmaker."],
+["Safer version","Built from the accumulator on screen with no new data. Legs rated Low confidence are removed. Goal lines move only when it helps: Over lines go down and Under lines go up, but only if the estimated price stays above about 1.25. Otherwise the line is kept. Odds are not shown, so check real prices with your bookmaker."],
+["Refresh button","The small circle at the bottom right. It needs a password and fetches new odds, which spends API credits. The site reuses saved odds for about 3 days and also refreshes a league by itself when new matches appear."],
 ["Guarantee","Nothing here is guaranteed. Probabilities are estimates and any bet can lose. 18+. Gamble responsibly."]];
 const L={epl:"Premier League",laliga:"La Liga",seriea:"Serie A",bundesliga:"Bundesliga",ligue1:"Ligue 1"};let on=new Set(Object.keys(L)),excl=[],last=null;
 const $=i=>document.getElementById(i);$("start").value=new Date().toISOString().slice(0,10);
@@ -131,7 +136,7 @@ day=s=>dt(s).toLocaleDateString([],{weekday:"short",day:"numeric",month:"short"}
 const dg=j.combined_odds.toFixed(2).split("").map((c,i)=>`<div class="d${c=="."?" dot":""}" style="--i:${i}">${c}</div>`).join("");
 $("out").innerHTML=`<div class="sb"><small>Requested ${j.requested_odds.toFixed(2)}${j.target_reached?"":" · closest alternative"}</small><div class="digits">${dg}</div>
 <div class="stats"><div class="ring" style="--p:${f(j.joint_probability)}"><b>${f(j.joint_probability)}%</b></div><div class="stat"><b>${j.selections}</b><small>legs, ${j.dates.length} date(s)</small></div><div class="stat"><b>${j.risk}</b><small>risk, all must win</small></div></div>
-<div style="color:var(--mut);font-size:13px;margin-top:12px">Bookmakers: ${j.bookmakers.join(", ")}<br>Odds verified: ${j.odds_verified_at?new Date(j.odds_verified_at).toLocaleTimeString():"not re-verified"}<br>Expected value: ${(j.expected_value*100).toFixed(1)}%</div>
+<div style="color:var(--mut);font-size:13px;margin-top:12px">Bookmakers: ${j.bookmakers.join(", ")}<br>Odds fetched: ${j.odds_saved_at?new Date(j.odds_saved_at).toLocaleString([],{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"live"}<br>Odds verified: ${j.odds_verified_at?new Date(j.odds_verified_at).toLocaleTimeString():"not re-verified"}<br>Expected value: ${(j.expected_value*100).toFixed(1)}%</div>
 ${j.warnings.map(w=>`<div class="note">${w}</div>`).join("")}
 ${ro?"":`<div class="row"><button class="ghost" onclick="gen()">Regenerate</button><button class="ghost" onclick="save()">Save</button></div>`}<div class="row"><button class="ghost" onclick="share()">Share link</button><button class="ghost" onclick="safer()">Safer version</button></div></div>`+
 j.legs.map(c=>`<div class="tix"><div class="k"><span>${day(c.kickoff)}</span><b>${tm(c.kickoff)}</b>${c.future_day>0?`<span class="fut">+${c.future_day}d</span>`:""}</div>
@@ -155,16 +160,22 @@ dates:[...new Set(legs.map(l=>l.kickoff.slice(0,10)))],bookmakers:[...new Set(le
 async function share(){if(!last)return;const url=location.origin+location.pathname+"#s="+await pack(slim(last)),text="FOLEX MATCHIQ accumulator: "+last.combined_odds.toFixed(2)+" odds, "+last.selections+" legs";
 try{if(navigator.share){await navigator.share({title:"FOLEX MATCHIQ",text,url});return}}catch(e){if(e.name=="AbortError")return}
 try{await navigator.clipboard.writeText(url);alert("Link copied")}catch(e){prompt("Copy this link:",url)}}
+const MINODDS=1.25,pcdf=(k,l)=>{let s=0,t=Math.exp(-l);for(let i=0;i<=k;i++){s+=t;t*=l/(i+1)}return s},pTot=(sel,line,l)=>{const c=pcdf(Math.floor(line),l);return sel=="over"?1-c:c};
+function lam(sel,line,p){let lo=.05,hi=9;for(let i=0;i<50;i++){const m=(lo+hi)/2,v=pTot(sel,line,m);if(sel=="over"?v<p:v>p)lo=m;else hi=m}return(lo+hi)/2}
+function safeLine(c){/* estimates only, no API: rough Poisson goal curve fitted to the market probability, price kept above MINODDS */
+if(!c.p_market||!c.odds)return{line:null};const l=lam(c.selection,c.line,c.p_market),ov=1/(c.odds*c.p_market);let best=null,blocked=false;
+for(const d of[1,2]){const nl=c.selection=="over"?c.line-d:c.line+d;if(nl<.5||nl>5.5)continue;if(1/(pTot(c.selection,nl,l)*ov)>=MINODDS)best=nl;else blocked=true}
+return{line:best,blocked:best==null&&blocked}}
 let safeText="";
 function safer(){if(!last)return;const kept=[],removed=[];
 last.legs.forEach(c=>{if(c.confidence=="Low"){removed.push(c);return}let t=c.label,ch=null;
-if(c.market=="totals"&&c.line!=null){const nl=c.selection=="over"?Math.max(0.5,c.line-1):c.line+1;if(nl!=c.line){t=(c.selection=="over"?"Over ":"Under ")+nl+" goals";ch=c.label}}
-kept.push({...c,safeLabel:t,was:ch})});
+let note=null;if(c.market=="totals"&&c.line!=null){const s=safeLine(c);if(s.line!=null){t=(c.selection=="over"?"Over ":"Under ")+s.line+" goals";ch=c.label;note="Safer line; the price should stay worthwhile."}else if(s.blocked)note="Line kept: a safer line would make the price too short."}
+kept.push({...c,safeLabel:t,was:ch,note})});
 const day=s=>new Date(s).toLocaleDateString([],{weekday:"short",day:"numeric",month:"short"}),tm=s=>new Date(s).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
 safeText="FOLEX MATCHIQ safer version\n"+kept.map(c=>c.home+" v "+c.away+" ("+day(c.kickoff)+"): "+c.safeLabel).join("\n");
 $("safe").innerHTML=`<div class="sb"><b style="font:800 20px var(--disp)">Safer version</b>
 <div style="color:var(--mut);font-size:13px;margin:6px 0 12px">No odds shown. This version is not priced and no live data was used, so check real prices with your bookmaker. Safer does not mean safe.</div>
-${kept.map(c=>`<div class="gl" style="cursor:default"><small style="color:var(--mut)">${c.league_label} · ${day(c.kickoff)} ${tm(c.kickoff)}</small><br><b>${c.home} v ${c.away}</b><div style="margin-top:4px"><span class="pick">${c.safeLabel}</span>${c.was?` <span style="color:var(--amber);font-size:12px">was ${c.was}</span>`:""}</div></div>`).join("")||"<div class='note'>Every selection was rated Low confidence, so none remain.</div>"}
+${kept.map(c=>`<div class="gl" style="cursor:default"><small style="color:var(--mut)">${c.league_label} · ${day(c.kickoff)} ${tm(c.kickoff)}</small><br><b>${c.home} v ${c.away}</b><div style="margin-top:4px"><span class="pick">${c.safeLabel}</span>${c.was?` <span style="color:var(--amber);font-size:12px">was ${c.was}</span>`:""}${c.note?`<div style="color:var(--mut);font-size:12px;margin-top:4px">${c.note}</div>`:""}</div></div>`).join("")||"<div class='note'>Every selection was rated Low confidence, so none remain.</div>"}
 ${removed.length?`<div style="color:var(--mut);font-size:13px;margin:8px 0">Removed (Low confidence): ${removed.map(c=>c.home+" v "+c.away).join(", ")}</div>`:""}
 ${kept.length?`<button class="ghost" onclick="shareSafe()">Share safer version</button>`:""}</div>`;$("safe").scrollIntoView({behavior:"smooth"})}
 async function shareSafe(){try{if(navigator.share){await navigator.share({title:"FOLEX MATCHIQ",text:safeText});return}}catch(e){if(e.name=="AbortError")return}
@@ -172,5 +183,11 @@ try{await navigator.clipboard.writeText(safeText);alert("Copied")}catch(e){promp
 async function loadShared(){const m=location.hash.match(/^#s=(.+)$/);if(!m)return;try{const j=unslim(await unpack(m[1]));last=j;$("form").hidden=true;
 $("shbanner").innerHTML='<div class="panel"><b style="font:800 18px var(--disp)">Shared accumulator</b><div style="color:var(--mut)">A snapshot someone sent you.</div><button class="ghost" style="margin-top:10px" onclick="location.hash=\'\';location.reload()">Build your own</button></div>';render(j,true)}catch(e){$("err").textContent="This shared link could not be read."}}
 loadShared();
+
+const ago=s=>{const m=Math.round((Date.now()-new Date(s))/6e4);return m<60?m+" min ago":m<2880?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago"};
+async function ost(){try{const s=await (await fetch("/api/odds-status")).json(),t=Object.values(s.leagues).filter(Boolean).map(x=>x.fetched_at).sort();$("ost").textContent=t.length?"Odds saved "+ago(t[0])+" (oldest league)":""}catch(e){}}ost();
+function rfOpen(){$("rfs").textContent="Fetches fresh odds and uses API credits.";rf.showModal();fetch("/api/odds-status").then(r=>r.json()).then(s=>{const t=Object.values(s.leagues).filter(Boolean).map(x=>x.fetched_at).sort();$("rfs").textContent=(t.length?"Saved odds are from "+ago(t[0])+". ":"No saved odds yet. ")+"Refreshing uses API credits."})}
+async function rfGo(){$("rfg").disabled=true;$("rfs").textContent="Refreshing…";try{const r=await fetch("/api/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("rfp").value})}),j=await r.json();
+if(!r.ok)$("rfs").textContent=j.detail;else{const e=Object.keys(j.errors||{});$("rfs").textContent=e.length?"Some leagues failed: "+e.join(", "):"Done. Odds are up to date.";$("rfp").value="";ost()}}catch(e){$("rfs").textContent="Could not reach the server."}$("rfg").disabled=false}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js");
 </script></body></html>
