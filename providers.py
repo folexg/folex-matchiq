@@ -155,7 +155,7 @@ class TheOddsApi(OddsProvider):
     def status(self):
         out = {}
         for l in LEAGUES:
-            s = self.store.get_snapshot(l); out[l] = dict(fetched_at=s[0].isoformat(), events=len(s[1])) if s else None
+            s = self.store.get_snapshot(l); out[l] = dict(fetched_at=s[0].isoformat(), events=len(s[1]), markets={mk: sum(1 for f in s[1] for q in f["quotes"] if q["market"] == mk) for mk in sorted({q["market"] for f in s[1] for q in f["quotes"]})}) if s else None
         return dict(leagues=out, credits_remaining=self.remaining)
 
 class DemoProvider(OddsProvider):
