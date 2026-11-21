@@ -34,7 +34,7 @@ class TheOddsApi(OddsProvider):
         self.detect_every = float(os.getenv("ODDS_DETECT_MINUTES", 60)) * 60
         self.last_check, self.meta = {}, {}
         self.max_age = float(os.getenv("MAX_ODDS_AGE_HOURS", 6)) * 3600
-        self.extra = [m for m in os.getenv("ODDS_EXTRA_MARKETS", "btts,double_chance,draw_no_bet").split(",") if m]
+        self.extra = [m for m in os.getenv("ODDS_EXTRA_MARKETS", "btts,double_chance,draw_no_bet,alternate_totals,alternate_spreads,alternate_totals_corners,halftime_fulltime").split(",") if m]
         self.extra_regions = os.getenv("ODDS_EXTRA_REGIONS", "uk")
         self.extra_days = int(os.getenv("ODDS_EXTRA_DAYS", 3))
         self.extra_ttl = float(os.getenv("ODDS_EXTRA_CACHE_MINUTES", 360)) * 60
@@ -43,7 +43,10 @@ class TheOddsApi(OddsProvider):
     def _get(self, url, params):
         r = httpx.get(url, timeout=30, params={"apiKey": self.key, "oddsFormat": "decimal", **params})
         self.remaining = r.headers.get("x-requests-remaining", self.remaining)
-        if r.status_code == 401: raise ProviderError("Odds API key rejected")
+        if r.status_code == 401:
+            try: code = r.json().get("error_code", "")
+            except Exception: code = ""
+            raise ProviderError("Odds API credits used up (resets next billing period)" if code == "OUT_OF_USAGE_CREDITS" else "Odds API key rejected: check ODDS_API_KEY, or your credits may be used up")
         if r.status_code == 429: raise ProviderError("Odds API rate/quota limit reached")
         return r
 
@@ -53,18 +56,28 @@ class TheOddsApi(OddsProvider):
             for m in b.get("markets", []):
                 upd = _ts(m.get("last_update") or b["last_update"])
                 if (now - upd).total_seconds() > self.max_age: continue   # outdated price
-                mk = m["key"]
+                mk = {"alternate_totals": "totals", "alternate_spreads": "spreads", "spreads": "spreads",
+                      "alternate_totals_corners": "corners"}.get(m["key"], m["key"])
                 for o in m["outcomes"]:
                     if not o.get("price") or o["price"] <= 1.0: continue   # suspended/invalid
                     n, sel, line = o["name"], None, None
                     if mk == "h2h": sel = "draw" if n == "Draw" else "home" if n == H else "away"
-                    elif mk == "totals": sel, line = n.lower(), o.get("point")
+                    elif mk in ("totals", "corners"): sel, line = n.lower(), o.get("point")
+                    elif mk == "spreads" and o.get("point") is not None:
+                        sel = "home" if n == H else "away" if n == A else None
+                        line = o["point"] if sel == "home" else -o["point"]
+                        x = round(abs(line) * 2)
+                        if x % 2 == 0 or abs(abs(line) * 2 - x) > 1e-9: sel = None      # half lines only
+                    elif mk == "halftime_fulltime":
+                        pts = [s.strip() for s in n.replace(" / ", "/").split("/")]
+                        mp = lambda s: "home" if s == H or s == "1" else "away" if s == A or s == "2" else "draw" if s.lower() in ("draw", "tie", "x") else None
+                        sel = "/".join(mp(s) for s in pts) if len(pts) == 2 and all(mp(s) for s in pts) else None
                     elif mk == "btts": sel = n.lower() if n.lower() in ("yes", "no") else None
                     elif mk == "draw_no_bet": sel = "home" if n == H else "away" if n == A else None
                     elif mk == "double_chance":
                         d, h, a = "draw" in n.lower(), H in n, A in n
                         sel = "1x" if d and h else "x2" if d and a else "12" if h and a else None
-                    if sel is None or (mk == "totals" and line is None): continue   # unparseable: skip, never guess
+                    if sel is None or (mk in ("totals", "corners") and line is None): continue   # unparseable: skip, never guess
                     quotes.append(dict(book=b["key"], book_title=b["title"], market=mk, selection=sel, line=line,
                                        price=float(o["price"]), updated=upd.isoformat()))
         return quotes
@@ -107,7 +120,11 @@ class TheOddsApi(OddsProvider):
             ko = _ts(ev["commence_time"])
             if ko <= now: continue            # never treat started/completed games as upcoming
             fx = dict(id=ev["id"], league=league, home=ev["home_team"], away=ev["away_team"], kickoff=ko, quotes=self._quotes(ev, now))
-            fx["quotes"] += self._extras(sport, fx, now, force)
+            seen, uq = set(), []
+            for q in fx["quotes"] + self._extras(sport, fx, now, force):      # drop duplicates (main + alternate lines)
+                k = (q["book"], q["market"], q["selection"], q["line"])
+                if k not in seen: seen.add(k); uq.append(q)
+            fx["quotes"] = uq
             out.append(fx)
         return out
 

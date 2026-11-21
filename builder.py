@@ -1,17 +1,21 @@
 import math, os
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta, date
-from providers import LEAGUES
+from providers import LEAGUES, ProviderError
 
 BLEND = float(os.getenv("MARKET_BLEND", 0.3))
-MKT_LABEL = {"h2h": "Match Result", "totals": "Total Goals", "btts": "Both Teams To Score", "double_chance": "Double Chance", "draw_no_bet": "Draw No Bet"}
+MKT_LABEL = {"h2h": "Match Result", "totals": "Total Goals", "btts": "Both Teams To Score", "double_chance": "Double Chance", "draw_no_bet": "Draw No Bet", "spreads": "Handicap", "corners": "Corners", "halftime_fulltime": "Half-time / Full-time"}
 
 def _label(c):
     if c["market"] == "h2h": return {"home": f"{c['home']} to win", "away": f"{c['away']} to win", "draw": "Draw"}[c["selection"]]
     if c["market"] == "btts": return "BTTS " + c["selection"].capitalize()
     if c["market"] == "double_chance": return {"1x": f"{c['home']} or Draw", "x2": f"Draw or {c['away']}", "12": f"{c['home']} or {c['away']}"}[c["selection"]]
     if c["market"] == "draw_no_bet": return f"{c['home'] if c['selection']=='home' else c['away']} (Draw No Bet)"
-    return f"{'Over' if c['selection']=='over' else 'Under'} {c['line']} goals"
+    if c["market"] == "spreads": return f"{c['home']} {c['line']:+g}" if c["selection"] == "home" else f"{c['away']} {-c['line']:+g}"
+    if c["market"] == "halftime_fulltime":
+        nm = {"home": c["home"], "away": c["away"], "draw": "Draw"}; x, y = c["selection"].split("/"); return f"{nm[x]} / {nm[y]}"
+    unit = "corners" if c["market"] == "corners" else "goals"
+    return f"{'Over' if c['selection']=='over' else 'Under'} {c['line']} {unit}"
 
 def candidates(fx, model, cfg):
     """Turn one fixture's real quotes + model probabilities into scored candidate legs."""
@@ -21,7 +25,7 @@ def candidates(fx, model, cfg):
     for q in fx["quotes"]: groups[(q["book"], q["market"], q["line"])].append(q)
     nv = defaultdict(list)                           # margin-removed probs per outcome across books
     for (_, mk, ln), qs in groups.items():
-        if len(qs) != (3 if mk in ("h2h", "double_chance") else 2): continue
+        if len(qs) != {"h2h": 3, "double_chance": 3, "halftime_fulltime": 9}.get(mk, 2): continue
         ov = sum(1 / q["price"] for q in qs)
         for q in qs: nv[(mk, q["selection"], ln)].append(1 / q["price"] / ov)
     best = {}
@@ -33,7 +37,7 @@ def candidates(fx, model, cfg):
     lh, la = model.lambdas(h, a)
     for (mk, sel, ln), q in best.items():
         if cfg.markets and mk not in cfg.markets: continue
-        if mk == "totals" and ln not in (0.5, 1.5, 2.5, 3.5, 4.5): continue
+        if mk in ("totals", "corners") and (ln is None or abs(ln % 1 - .5) > 1e-9): continue
         pm = model.prob(h, a, mk, sel, ln); pk = nv.get((mk, sel, ln))
         if pm is None or not pk: continue
         pk = sum(pk) / len(pk); p = (1 - BLEND) * pm + BLEND * pk       # market-anchored calibration
@@ -46,6 +50,11 @@ def candidates(fx, model, cfg):
                  p_model=round(pm, 4), p_market=round(pk, 4), p=round(p, 4), edge=round(edge, 4), ev=round(ev, 4),
                  games=games, confidence="High" if games >= 25 and p >= .65 else "Medium" if games >= 15 else "Low",
                  explanation=f"Dixon-Coles xG {lh:.2f}-{la:.2f}; model {pm:.0%}, de-margined market {pk:.0%}, blended {p:.0%}.")
+        if mk == "corners":
+            c["explanation"] = f"Team corner rates with negative-binomial totals; model {pm:.0%}, de-margined market {pk:.0%}, blended {p:.0%}."
+            if c["confidence"] == "High": c["confidence"] = "Medium"
+        if mk == "halftime_fulltime":
+            c["explanation"] = f"Assumes 45% of goals come in the first half (rough); model {pm:.0%}, market {pk:.0%}, blended {p:.0%}."; c["confidence"] = "Low"
         c["label"] = _label(c); out.append(c)
     return out
 
@@ -86,6 +95,7 @@ def _pack(sol, hit, cfg, start, day, provider, verified_at):
     if provider.demo: w.append("DEMO MODE: synthetic fixtures and odds. Not real prices.")
     meta = getattr(provider, "meta", {}); used = [meta[l] for l in {c["league"] for c in legs} if l in meta]
     saved = min((m["fetched_at"] for m in used), default=None); stale = any(m["stale"] for m in used)
+    if getattr(provider, "failed", None): w.append("Leagues skipped (no odds available): " + ", ".join(LEAGUES[l][2] for l in provider.failed))
     if stale: w.append("Odds credits unavailable: using older saved odds. Prices may have moved; check your bookmaker.")
     risk = "Very high" if joint < .10 else "High" if joint < .25 else "Moderate" if joint < .45 else "Lower"
     return dict(target_reached=hit, requested_odds=cfg.target_odds, combined_odds=round(prod, 2), selections=len(legs),
@@ -95,7 +105,13 @@ def _pack(sol, hit, cfg, start, day, provider, verified_at):
 
 def build(cfg, provider, models):
     now = datetime.now(timezone.utc); start = cfg.start_date or now.date()
-    fixtures = {l: provider.fixtures(l) for l in cfg.leagues if l in LEAGUES}
+    fixtures, failed = {}, {}
+    for l in cfg.leagues:
+        if l not in LEAGUES: continue
+        try: fixtures[l] = provider.fixtures(l)
+        except ProviderError as e: failed[l] = str(e)      # skip a league that can't be fetched, keep the rest
+    if failed and not fixtures: raise ProviderError(next(iter(failed.values())))
+    provider.failed = failed
     def pool(day, fixtures):
         lim = start + timedelta(days=day); out = []
         for l, fl in fixtures.items():

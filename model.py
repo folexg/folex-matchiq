@@ -3,7 +3,7 @@ import csv, io, math, threading, time, logging, unicodedata, difflib
 from datetime import datetime, date
 import numpy as np, httpx
 from scipy.optimize import minimize
-from scipy.stats import poisson
+from scipy.stats import poisson, nbinom
 
 log = logging.getLogger("matchiq.model")
 FD_URL = "https://www.football-data.co.uk/mmz4281/{s}/{c}.csv"
@@ -44,7 +44,10 @@ def _load(code, today):
         except Exception as e:
             log.warning("results fetch failed %s %s: %s", code, tag, e); continue
         for row in csv.DictReader(io.StringIO(r.content.decode("utf-8-sig", errors="ignore"))):
-            try: rows.append((_date(row["Date"]), row["HomeTeam"], row["AwayTeam"], int(row["FTHG"]), int(row["FTAG"])))
+            try:
+                try: hc, ac = int(row["HC"]), int(row["AC"])
+                except (KeyError, ValueError): hc = ac = None
+                rows.append((_date(row["Date"]), row["HomeTeam"], row["AwayTeam"], int(row["FTHG"]), int(row["FTAG"]), hc, ac))
             except (KeyError, ValueError): continue
     return rows
 
@@ -61,7 +64,7 @@ def _nll(x, hi, ai, hg, ag, w, n):
 
 class LeagueModel:
     def __init__(self, code):
-        self.code, self.fitted_at, self.teams, self.games = code, 0, [], {}
+        self.code, self.fitted_at, self.teams, self.games, self.cs = code, 0, [], {}, None
         self.lock = threading.Lock()
 
     def ensure(self):
@@ -81,7 +84,49 @@ class LeagueModel:
         res = minimize(_nll, x0, args=(hi, ai, hg, ag, w, n), method="L-BFGS-B", bounds=bounds)
         self.x, self.n, self.idx, self.teams = res.x, n, idx, teams
         self.games = {t: int(((hi == i) | (ai == i)).sum()) for t, i in idx.items()}
+        try: self._fit_corners(rows, today)
+        except Exception as e: self.cs = None; log.warning("corner model failed: %s", e)
         self.fitted_at = time.time(); log.info("fitted %s: %d matches, %d teams", self.code, len(rows), n)
+
+    def _fit_corners(self, rows, today):
+        """Team corner rates (shrunk to league mean) + negative-binomial total corners."""
+        rr = [r for r in rows if len(r) > 6 and r[5] is not None]; self.cs = None
+        if len(rr) < 100: return
+        w = np.array([math.exp(-XI * max((today - r[0]).days, 0)) for r in rr])
+        hc = np.array([r[5] for r in rr], float); ac = np.array([r[6] for r in rr], float)
+        mh, ma = (w * hc).sum() / w.sum(), (w * ac).sum() / w.sum(); avg = (mh + ma) / 2
+        tot = hc + ac; mu = (w * tot).sum() / w.sum(); var = (w * (tot - mu) ** 2).sum() / w.sum()
+        r = mu * mu / (var - mu) if var > mu * 1.01 else 500.0
+        st, K = {}, 6.0
+        for t in {x[1] for x in rr} | {x[2] for x in rr}:
+            f = a = n = 0.0
+            for wi, x in zip(w, rr):
+                if x[1] == t: f += wi * x[5]; a += wi * x[6]; n += wi
+                elif x[2] == t: f += wi * x[6]; a += wi * x[5]; n += wi
+            st[t] = ((f + K * avg) / (n + K) / avg, (a + K * avg) / (n + K) / avg, n)
+        self.cs = dict(mh=mh, ma=ma, r=min(max(r, 2.0), 500.0), st=st)
+
+    def corners_prob(self, h, a, sel, line):
+        cs = self.cs
+        if not cs or h not in cs["st"] or a not in cs["st"]: return None
+        sh, sa = cs["st"][h], cs["st"][a]
+        if min(sh[2], sa[2]) < MIN_GAMES: return None
+        mu = cs["mh"] * sh[0] * sa[1] + cs["ma"] * sa[0] * sh[1]; r = cs["r"]
+        over = 1 - nbinom.cdf(math.floor(line), r, r / (r + mu))
+        return float(over if sel == "over" else 1 - over)
+
+    def htft_prob(self, h, a, sel, share=0.45):
+        """Halves treated as independent; 45% of goals assumed in the first half (a rough assumption)."""
+        lh, la = self.lambdas(h, a)
+        def diff(l1, l2):
+            g = np.outer(poisson.pmf(range(11), l1), poisson.pmf(range(11), l2)); d = {}
+            for i in range(11):
+                for j in range(11): d[i - j] = d.get(i - j, 0) + g[i, j]
+            return d
+        d1, d2 = diff(lh * share, la * share), diff(lh * (1 - share), la * (1 - share))
+        res = lambda k: "home" if k > 0 else "away" if k < 0 else "draw"
+        x, y = sel.split("/")
+        return float(sum(p1 * p2 for k, p1 in d1.items() if res(k) == x for q, p2 in d2.items() if res(k + q) == y))
 
     def resolve(self, name):
         if not self.teams: return None
@@ -115,6 +160,10 @@ class LeagueModel:
         if market == "totals" and line is not None:
             over = g[np.add.outer(range(n), range(n)) > line].sum()
             return float(over if sel == "over" else 1 - over)
+        if market == "corners" and line is not None: return self.corners_prob(h, a, sel, line)
+        if market == "halftime_fulltime": return self.htft_prob(h, a, sel)
+        if market == "spreads" and line is not None:      # line is from the home side, half lines only
+            d = np.subtract.outer(range(n), range(n)); return float(g[d + line > 0].sum() if sel == "home" else g[d + line < 0].sum())
         ph, pd, pa = np.tril(g, -1).sum(), np.trace(g), np.triu(g, 1).sum()
         if market == "btts":
             y = float(g[1:, 1:].sum()); return y if sel == "yes" else 1 - y
