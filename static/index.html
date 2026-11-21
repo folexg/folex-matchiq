@@ -1,91 +1,79 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>FOLEX MATCHIQ</title><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#0b2a1f"><link rel="icon" href="/icon.svg">
+<title>FOLEX MATCHIQ</title><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#1230D6"><link rel="icon" href="/icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Figtree:wght@400;600&family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--turf:#0b2a1f;--turf2:#10392a;--turf3:#16493a;--chalk:#eef3e6;--mut:#9db8a8;--line:rgba(238,243,230,.16);--go:#3ddc84;--amber:#ffb938;--red:#ff7a6b;--r:18px;
---disp:"Bricolage Grotesque",Georgia,serif;--body:Figtree,system-ui,sans-serif;--num:"Chakra Petch",ui-monospace,monospace}
+:root{--blue:#1230D6;--blue2:#0E26A8;--bone:#F3F0E8;--ink:#101828;--yel:#FFD400;--mut:#4B5563;--amber:#8A5A00;--chalk:#101828;--go:#0B6B3A;--line:#CFCABB;--disp:"Barlow Condensed",Impact,sans-serif;--num:"Barlow Condensed",Impact,sans-serif;--body:Barlow,system-ui,sans-serif}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;color:var(--chalk);font:15px/1.5 var(--body);background:var(--turf) repeating-linear-gradient(90deg,transparent 0 56px,rgba(255,255,255,.022) 56px 112px);min-height:100vh;padding-top:env(safe-area-inset-top)}
-main{max-width:720px;margin:0 auto;padding:0 16px 24px}
-.demo{background:var(--amber);color:#2b1c00;padding:8px 16px;text-align:center;font-size:13px;font-weight:600}
-.top{display:flex;justify-content:space-between;align-items:center;padding:16px 4px 0}
-.logo{font:800 19px var(--disp);letter-spacing:.02em}.logo i{font-style:normal;color:var(--go)}
-.prov{font-size:12px;color:var(--mut)}
-.hero{position:relative;overflow:hidden;margin:14px 0 18px;padding:26px 20px 22px;border:1.5px solid var(--line);border-radius:26px;background:linear-gradient(160deg,var(--turf3),var(--turf2))}
-.hero svg{position:absolute;right:-70px;top:-50px;width:300px;opacity:.28;pointer-events:none}
-.hero h1{position:relative;margin:0 0 8px;font:800 clamp(30px,8.5vw,46px)/1.02 var(--disp);letter-spacing:-.02em}
-.hero p{position:relative;margin:0;color:var(--mut);max-width:44ch}
+body{margin:0;color:#fff;font:16px/1.45 var(--body);background:var(--blue);min-height:100vh;padding-top:env(safe-area-inset-top);position:relative;overflow-x:hidden}
+body::before{content:"";position:fixed;right:-140px;top:90px;width:380px;height:380px;border-radius:50%;border:3px solid rgba(255,255,255,.14);pointer-events:none}
+main{max-width:720px;margin:0 auto;padding:0 16px 24px;position:relative}
+.demo{background:var(--yel);color:var(--ink);padding:8px 16px;text-align:center;font-size:13px;font-weight:600}
+.top{display:flex;justify-content:space-between;align-items:center;padding:18px 2px 0}
+.logo{font:800 24px var(--disp);letter-spacing:.06em}.logo i{font-style:normal;color:var(--yel)}.prov{font-size:12px;color:#DCE3FF}
+.hero{padding:26px 2px 18px}.hero h1{margin:0 0 10px;font:800 clamp(46px,14vw,76px)/.9 var(--disp);text-transform:uppercase;letter-spacing:-.005em}.hero h1 em{font-style:normal;color:var(--yel)}
+.hero p{margin:0;color:#DCE3FF;max-width:42ch}
 nav{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
-nav button{flex:none;width:auto;margin:0;padding:9px 16px;border-radius:99px;background:transparent;border:1.5px solid var(--line);color:var(--chalk);font:600 14px var(--body)}
-nav button.on{background:var(--chalk);color:var(--turf);border-color:var(--chalk)}
-.panel{background:rgba(16,57,42,.7);border:1.5px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:14px;backdrop-filter:blur(6px)}
-label{display:block;color:var(--mut);font-size:13px;margin:14px 0 6px}
-input,select{width:100%;padding:12px;border-radius:12px;border:1.5px solid var(--line);background:rgba(7,28,20,.7);color:var(--chalk);font:inherit}
-input:focus,select:focus,button:focus-visible,summary:focus-visible{outline:2px solid var(--go);outline-offset:2px}
-.board{display:flex;align-items:center;gap:12px;background:#061a12;border:1.5px solid var(--line);border-radius:16px;padding:10px 14px}
-.board input{border:0;background:transparent;font:700 44px var(--num);color:var(--amber);padding:0;width:100%;letter-spacing:.04em}
-.board span{color:var(--mut);font-size:12px;white-space:nowrap}
-.chips{display:flex;gap:8px;flex-wrap:wrap}.chips span{padding:7px 13px;border:1.5px solid var(--line);border-radius:99px;cursor:pointer;font-size:14px;transition:.15s}
-.chips span:active{transform:scale(.94)}.chips .on{background:var(--go);color:#04210f;border-color:var(--go);font-weight:600}
+nav button{flex:none;width:auto;margin:0;padding:9px 18px;border-radius:99px;background:transparent;border:2px solid rgba(255,255,255,.5);color:#fff;font:700 16px var(--disp);text-transform:uppercase;letter-spacing:.04em;cursor:pointer}
+nav button.on{background:var(--yel);color:var(--ink);border-color:var(--yel)}
+.panel,.sb{background:var(--bone);color:var(--ink);border-radius:24px;padding:18px;margin-bottom:14px}
+label{display:block;color:var(--mut);font-size:13px;font-weight:600;margin:14px 0 6px}
+input,select{width:100%;padding:12px;border-radius:14px;border:2px solid var(--line);background:#fff;color:var(--ink);font:inherit}
+input:focus,select:focus,button:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.board{display:flex;align-items:center;gap:12px;background:var(--blue);border-radius:18px;padding:6px 16px}
+.board input{border:0;background:transparent;font:800 62px/1.1 var(--num);color:var(--yel);padding:0;width:100%}.board span{color:#DCE3FF;font-size:12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chips span{padding:7px 14px;border:2px solid var(--line);border-radius:99px;cursor:pointer;font-weight:600;font-size:14px;transition:.15s}
+.chips span:active{transform:scale(.94)}.chips .on{background:var(--blue);color:#fff;border-color:var(--blue)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
-button.go{width:100%;margin-top:18px;padding:15px;border:0;border-radius:14px;background:var(--go);color:#04210f;font:800 16px var(--disp);cursor:pointer;box-shadow:0 6px 0 #1f8f55;transition:.1s}
-button.go:active{transform:translateY(5px);box-shadow:0 1px 0 #1f8f55}
-button.ghost{padding:9px 14px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--chalk);font:600 14px var(--body);cursor:pointer}
-.err{color:var(--amber);font-size:14px;margin-top:10px}
-.sb{background:#061a12;border:1.5px solid var(--line);border-radius:22px;padding:18px;margin-bottom:12px}
-.sb small{color:var(--mut)}.digits{display:flex;gap:6px;margin:8px 0 14px}
-.d{min-width:44px;height:68px;display:grid;place-items:center;font:700 46px var(--num);color:var(--amber);background:linear-gradient(#0c2a1e 49%,#071e15 51%);border-radius:10px;border:1px solid var(--line);animation:flip .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*90ms)}
-.d.dot{min-width:20px;background:none;border:0}
-@keyframes flip{from{transform:rotateX(-90deg);opacity:0}}
-.stats{display:grid;grid-template-columns:auto 1fr 1fr;gap:14px;align-items:center}
-.ring{--p:0;width:74px;height:74px;border-radius:50%;background:conic-gradient(var(--go) calc(var(--p)*1%),rgba(255,255,255,.1) 0);display:grid;place-items:center}
-.ring b{width:58px;height:58px;border-radius:50%;background:#061a12;display:grid;place-items:center;font:700 17px var(--num)}
-.stat b{display:block;font:700 20px var(--num)}.stat small{color:var(--mut)}
-.note{font-size:13px;color:var(--amber);margin-top:10px}
-.tix{display:grid;grid-template-columns:78px 1fr auto;margin-bottom:12px;background:var(--turf2);border:1.5px solid var(--line);border-radius:var(--r);overflow:hidden}
-.tix .k{padding:14px 8px;text-align:center;border-right:2px dashed var(--line);font-size:12px;color:var(--mut);display:flex;flex-direction:column;justify-content:center;gap:2px}
-.tix .k b{font:700 15px var(--num);color:var(--chalk)}
-.tix .m{padding:14px}.tix .m small{color:var(--mut)}.tix .m h3{margin:2px 0 4px;font:800 17px/1.15 var(--disp)}
-.pick{display:inline-block;background:rgba(61,220,132,.16);color:var(--go);border-radius:8px;padding:2px 9px;font-weight:600;font-size:14px}
-.o{padding:14px;text-align:right}.o b{font:700 26px var(--num);color:var(--amber)}.o small{display:block;color:var(--mut);font-size:12px}
-.bars{grid-column:1/-1;padding:0 14px 12px}.bar{display:grid;grid-template-columns:62px 1fr 38px;gap:8px;align-items:center;font-size:12px;color:var(--mut);margin-top:5px}
-.bar i{height:6px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden}.bar i s{display:block;height:100%;background:var(--go);border-radius:9px;transform-origin:left;animation:grow .8s ease-out both}
-.bar.mk i s{background:var(--mut)}@keyframes grow{from{transform:scaleX(0)}}
-.pill{font-size:11px;padding:2px 8px;border-radius:99px;font-weight:600;margin-left:6px}.High{background:rgba(61,220,132,.2);color:var(--go)}.Medium{background:rgba(255,185,56,.2);color:var(--amber)}.Low{background:rgba(255,122,107,.2);color:var(--red)}
-.fut{background:var(--amber);color:#2b1c00;border-radius:6px;padding:0 6px;font-size:11px;font-weight:700;align-self:center}
-details{grid-column:1/-1;border-top:1px solid var(--line);padding:9px 14px;font-size:13px;color:var(--mut)}summary{cursor:pointer}
+button.go{width:100%;margin-top:18px;padding:15px;border:0;border-radius:99px;background:var(--yel);color:var(--ink);font:800 24px var(--disp);text-transform:uppercase;letter-spacing:.03em;cursor:pointer;box-shadow:0 6px 0 #B89B00;transition:.1s}
+button.go:active{transform:translateY(5px);box-shadow:0 1px 0 #B89B00}
+button.ghost{padding:9px 16px;border-radius:99px;border:2px solid var(--ink);background:transparent;color:var(--ink);font:700 14px var(--body);cursor:pointer}
+.err{color:#9B1C1C;font-size:14px;margin-top:10px;font-weight:600}
+.ho{padding:6px 2px 14px}.lbl{font:700 18px var(--disp);text-transform:uppercase;letter-spacing:.06em}.lbl span{color:#DCE3FF;font:500 14px var(--body);text-transform:none;letter-spacing:0}
+.big{font:800 clamp(120px,40vw,190px)/.85 var(--disp);color:var(--yel);margin:6px 0 12px;animation:pop .6s cubic-bezier(.2,.9,.3,1.3) both}@keyframes pop{from{transform:scale(.8);opacity:0}}
+.s3{display:flex;gap:8px;flex-wrap:wrap}.st{background:rgba(255,255,255,.16);border-radius:16px;padding:8px 14px}.st small{display:block;font:600 12px var(--body)}.st b{font:800 28px var(--disp)}
+.meta{color:#DCE3FF;font-size:13px;margin-top:12px}.wn{margin-top:8px;font-size:14px;color:var(--yel);font-weight:600}
+.acts{display:flex;gap:10px;margin-top:12px}.pl{flex:1;padding:13px;border-radius:99px;border:2px solid #fff;background:transparent;color:#fff;font:800 18px var(--disp);text-transform:uppercase;cursor:pointer}.pl.y{background:var(--yel);border-color:var(--yel);color:var(--ink)}
+.cd{background:var(--bone);color:var(--ink);border-radius:24px;padding:14px;margin-bottom:12px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;animation:up .5s both}@keyframes up{from{opacity:0;transform:translateY(10px)}}
+.cr2{display:flex}.cr{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font:800 15px var(--disp);border:3px solid var(--bone);color:#fff}
+.lg{font:600 12px var(--body);color:var(--mut)}.pk{font:800 24px/1.05 var(--disp);text-transform:uppercase}.tm{font-size:13px;color:var(--mut)}
+.fu{background:var(--blue);color:#fff;border-radius:6px;padding:0 6px;font-size:11px;font-weight:700}
+.oc{background:var(--yel);border-radius:16px;padding:6px 12px;font:800 30px var(--disp);text-align:center;line-height:1}.oc small{display:block;font:600 10px var(--body);color:var(--ink);margin-top:3px}
+.chs{grid-column:1/4;display:flex;gap:8px;flex-wrap:wrap;align-items:center}.ch{background:var(--ink);color:#fff;border-radius:99px;padding:3px 11px;font:600 12px var(--body)}.ch.mk{background:#E1DDD0;color:var(--ink)}
+.pill{font-size:11px;padding:3px 9px;border-radius:99px;font-weight:700}.High{background:#D9F2E3;color:#0B6B3A}.Medium{background:#FFF0C2;color:#8A5A00}.Low{background:#FDE0DC;color:#9B1C1C}
+details{grid-column:1/4;border-top:1px solid var(--line);padding-top:9px;font-size:13px;color:var(--mut)}summary{cursor:pointer;font-weight:600}
+.pick{display:inline-block;background:var(--ink);color:#fff;border-radius:99px;padding:2px 11px;font-weight:700;font-size:14px}
+.sb .note,.panel .note{color:var(--amber);font-size:13px;margin-top:10px}
+.gl{background:var(--bone);color:var(--ink);border-radius:18px;padding:13px 15px;margin-bottom:8px;cursor:pointer}.gl b{font:800 20px var(--disp);text-transform:uppercase}.gl div{color:var(--mut);margin-top:6px}
 .row{display:flex;gap:8px;margin-top:6px}.row .ghost{flex:1}
-.gl{background:var(--turf2);border:1.5px solid var(--line);border-radius:14px;padding:13px 15px;margin-bottom:8px;cursor:pointer}.gl b{font:800 16px var(--disp)}.gl div{color:var(--mut);margin-top:6px}
-#rfb{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:30px;height:30px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--turf2);color:var(--mut);font-size:15px;line-height:1;opacity:.6;cursor:pointer;z-index:5}#rfb:hover{opacity:1}
-dialog{background:var(--turf2);color:var(--chalk);border:1.5px solid var(--line);border-radius:18px;padding:18px;width:min(92vw,340px)}dialog::backdrop{background:rgba(0,0,0,.6)}
-footer{text-align:center;padding:18px 16px 36px;color:var(--mut);font-size:13px}
+.disc{color:#DCE3FF;font-size:13px;padding:6px 2px}
+#rfb{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:34px;height:34px;padding:0;border-radius:50%;border:0;background:var(--yel);color:var(--ink);font-size:17px;line-height:1;opacity:.85;cursor:pointer;z-index:5}
+dialog{background:var(--bone);color:var(--ink);border:0;border-radius:22px;padding:18px;width:min(92vw,340px)}dialog::backdrop{background:rgba(0,0,0,.6)}
+footer{text-align:center;padding:18px 16px 40px;color:#DCE3FF;font-size:13px}footer a{color:var(--yel)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media(max-width:380px){.d{min-width:36px;height:58px;font-size:38px}}
 </style></head><body>
 <div id="demo" class="demo" hidden>DEMO MODE: synthetic fixtures and odds, not real prices. Add ODDS_API_KEY for real data.</div>
 <main>
 <div class="top"><div class="logo">FOLEX <i>MATCHIQ</i></div><div class="prov" id="prov"></div></div>
-<div class="hero"><svg viewBox="0 0 300 300" fill="none" stroke="#eef3e6" stroke-width="3"><circle cx="150" cy="150" r="96"/><circle cx="150" cy="150" r="5" fill="#eef3e6"/><path d="M150 0v300M0 150h300"/><path d="M0 70h60v160H0M300 70h-60v160h60"/></svg>
-<h1>Pick the odds.<br>We pick the matches.</h1><p>Top-5 league fixtures, real bookmaker prices and a goals model, searched day by day until an accumulator fits your number.</p></div>
+<div class="hero"><h1>Pick the odds.<br><em>We pick the matches.</em></h1><p>Top-5 league fixtures, real bookmaker prices and a goals model, searched day by day until a slip fits your number.</p></div>
 <nav><button id="t1" class="on" onclick="tab(1)">Builder</button><button id="t2" onclick="tab(2)">Saved</button><button id="t3" onclick="tab(3)">Help / Understand the site</button></nav>
 <section id="p1">
 <div class="panel" id="form"><label style="margin-top:0">Target total odds</label>
 <div class="board"><input id="target" type="number" step="0.01" value="5" inputmode="decimal"><span>decimal odds</span></div>
 <div class="chips" id="tg" style="margin-top:10px"></div>
 <div class="grid"><div><label>Start date</label><input id="start" type="date"></div><div><label>Search days ahead</label><input id="days" type="number" value="7" min="0" max="21"></div>
-<div><label>Min probability (%)</label><input id="minp" type="number" value="67"></div><div><label>Max selections</label><input id="maxs" type="number" value="25"></div>
+<div><label>Min probability (%)</label><input id="minp" type="number" value="70"></div>
 <div><label>Tolerance (%)</label><input id="tol" type="number" value="5"></div></div>
-<label>Markets</label><select id="mk"><option value="">Automatic</option><option value="h2h">Match result</option><option value="totals">Total goals</option><option value="btts">Both teams to score</option><option value="double_chance">Double chance</option><option value="draw_no_bet">Draw no bet</option></select>
+<label>Markets</label><select id="mk"><option value="">Automatic</option><option value="h2h">Match result</option><option value="totals">Total goals (all lines)</option><option value="btts">Both teams to score</option><option value="double_chance">Double chance</option><option value="draw_no_bet">Draw no bet</option><option value="spreads">Handicap</option><option value="corners">Corners</option><option value="halftime_fulltime">Half-time / Full-time</option></select>
 <label>Leagues</label><div class="chips" id="lg"></div>
 <button class="go" onclick="gen()">Build accumulator</button><div id="err" class="err"></div><div id="ost" style="color:var(--mut);font-size:12px;margin-top:8px"></div></div>
 <div id="shbanner"></div><div id="out"></div></section>
 <section id="p2" hidden></section>
-<section id="p3" hidden><div class="panel"><b style="font:800 20px var(--disp)">Help / Understand the site</b><div style="color:var(--mut)">Type a word, or tap any term.</div><input id="q" placeholder="Search e.g. tolerance, EV, BTTS" oninput="gl()" style="margin-top:10px"></div><div id="gl"></div></section>
+<section id="p3" hidden><div class="panel"><b style="font:800 24px var(--disp);text-transform:uppercase">Help / Understand the site</b><div style="color:var(--mut)">Type a word, or tap any term.</div><input id="q" placeholder="Search e.g. tolerance, EV, BTTS" oninput="gl()" style="margin-top:10px"></div><div id="gl"></div></section>
 </main>
 <button id="rfb" title="Refresh odds" aria-label="Refresh odds" onclick="rfOpen()">&#x27F3;</button>
-<dialog id="rf"><b style="font:800 18px var(--disp)">Refresh odds</b><div id="rfs" style="color:var(--mut);font-size:13px;margin:6px 0 10px"></div><input id="rfp" type="password" placeholder="Password" autocomplete="off"><div class="row"><button class="ghost" onclick="rf.close()">Close</button><button class="ghost" id="rfg" onclick="rfGo()">Refresh now</button></div></dialog>
-<footer>made by 🅵🅾🅻🅴🆇<br><a href="mailto:suiifolex@gmail.com" style="color:var(--go)">suiifolex@gmail.com</a></footer>
+<dialog id="rf"><b style="font:800 22px var(--disp);text-transform:uppercase">Refresh odds</b><div id="rfs" style="color:var(--mut);font-size:13px;margin:6px 0 10px"></div><input id="rfp" type="password" placeholder="Password" autocomplete="off"><div class="row"><button class="ghost" onclick="rf.close()">Close</button><button class="ghost" id="rfg" onclick="rfGo()">Refresh now</button></div></dialog>
+<footer>made by 🅵🅾🅻🅴🆇<br><a href="mailto:suiifolex@gmail.com">suiifolex@gmail.com</a></footer>
 <script>
 const G=[
 ["Target total odds","The combined decimal odds you want. Each leg's odds are multiplied together, e.g. 1.40 x 1.50 x 1.60 = 3.36."],
@@ -93,7 +81,6 @@ const G=[
 ["Start date","The first day the site looks for matches. Default is today. Matches already started are never used."],
 ["Search days ahead","If today's matches can't make your target, the site adds the next day, then the next, up to this limit. Legs from later days show a +1d, +2d tag."],
 ["Min probability","The lowest chance (in %) a single selection must have to be considered. Higher = safer legs but fewer options."],
-["Max selections","The most legs allowed in the accumulator."],
 ["Tolerance","How far the combined odds may land from your target. 5% on 5.00 allows 4.75 to 5.25. Wider tolerance makes a result easier to find."],
 ["Markets","Which bet types the site may use. Automatic uses all that have real odds."],
 ["Leagues","Only these five are used: Premier League, La Liga, Serie A, Bundesliga, Ligue 1. Tap to turn one off."],
@@ -118,6 +105,11 @@ const G=[
 ["Demo mode","If the yellow banner shows, odds are synthetic and not real. Add the odds API key for real data."],
 ["Share link","Creates a link to this accumulator as it is now. Anyone with the link sees a snapshot of the picks and odds, and the odds may have moved since."],
 ["Safer version","Built from the accumulator on screen with no new data. Legs rated Low confidence are removed. Goal lines move only when it helps: Over lines go down and Under lines go up, but only if the estimated price stays above about 1.25. Otherwise the line is kept. Odds are not shown, so check real prices with your bookmaker."],
+["Handicap","A team starts a match with a goal head start or deficit. Home -1.5 means the home side must win by 2 or more. Only half-goal lines are used so there are no refunds."],
+["Alternate totals","Over/Under goal lines beyond the main one, such as Over 1.5 or Under 4.5. They are merged with the normal Total Goals market."],
+["Corners","Over/Under on total corners in the match, from a team corner-rate model. A rougher model than goals, so confidence is capped at Medium."],
+["Half-time / Full-time","Predict the result at half time and at full time together, for example Draw / Home. It assumes 45% of goals come in the first half, so it is rough and always rated Low confidence. Its chances are usually below the 70% minimum, so lower that to see any."],
+["To qualify","Not used. It only exists for knockout ties, and these five leagues have none."],
 ["Refresh button","The small circle at the bottom right. It needs a password and fetches new odds, which spends API credits. The site reuses saved odds for about 3 days and also refreshes a league by itself when new matches appear."],
 ["Guarantee","Nothing here is guaranteed. Probabilities are estimates and any bet can lose. 18+. Gamble responsibly."]];
 const L={epl:"Premier League",laliga:"La Liga",seriea:"Serie A",bundesliga:"Bundesliga",ligue1:"Ligue 1"};let on=new Set(Object.keys(L)),excl=[],last=null;
@@ -128,23 +120,23 @@ fetch("/api/health").then(r=>r.json()).then(h=>{$("prov").textContent=h.provider
 function gl(){const q=$("q").value.trim().toLowerCase();$("gl").innerHTML=G.filter(([t,d])=>!q||(t+" "+d).toLowerCase().includes(q)).map(([t,d])=>`<div class="gl" onclick="this.lastElementChild.hidden=!this.lastElementChild.hidden"><b>${t}</b><div ${q?"":"hidden"}>${d}</div></div>`).join("")||"<div style='color:var(--mut)'>No match. Try another word.</div>"}gl();
 function tab(n){[1,2,3].forEach(i=>{$("p"+i).hidden=i!=n;$("t"+i).classList.toggle("on",i==n)});if(n==2)saved()}
 async function gen(){$("err").textContent="Analysing fixtures and prices…";
-const b={target_odds:+$("target").value,start_date:$("start").value,max_days:+$("days").value,min_prob:$("minp").value/100,max_selections:+$("maxs").value,tolerance:$("tol").value/100,bookmaker:null,markets:$("mk").value?[$("mk").value]:null,leagues:[...on],exclude:excl};
+const b={target_odds:+$("target").value,start_date:$("start").value,max_days:+$("days").value,min_prob:$("minp").value/100,tolerance:$("tol").value/100,bookmaker:null,markets:$("mk").value?[$("mk").value]:null,leagues:[...on],exclude:excl};
 const r=await fetch("/api/accumulator",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});const j=await r.json();
 if(!r.ok){$("err").textContent=j.detail;$("out").innerHTML="";return}$("err").textContent="";last=j;render(j);$("out").scrollIntoView({behavior:"smooth"})}
+const ini=n=>{const w=n.replace(/[^A-Za-z ]/g," ").split(" ").filter(Boolean);return(w.length>1?w[0][0]+w[1][0]:(w[0]||"?").slice(0,2)).toUpperCase()};
 function render(j,ro){const f=n=>Math.round(n*100),dt=s=>new Date(s),
 day=s=>dt(s).toLocaleDateString([],{weekday:"short",day:"numeric",month:"short"}),tm=s=>dt(s).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
-const dg=j.combined_odds.toFixed(2).split("").map((c,i)=>`<div class="d${c=="."?" dot":""}" style="--i:${i}">${c}</div>`).join("");
-$("out").innerHTML=`<div class="sb"><small>Requested ${j.requested_odds.toFixed(2)}${j.target_reached?"":" · closest alternative"}</small><div class="digits">${dg}</div>
-<div class="stats"><div class="ring" style="--p:${f(j.joint_probability)}"><b>${f(j.joint_probability)}%</b></div><div class="stat"><b>${j.selections}</b><small>legs, ${j.dates.length} date(s)</small></div><div class="stat"><b>${j.risk}</b><small>risk, all must win</small></div></div>
-<div style="color:var(--mut);font-size:13px;margin-top:12px">Bookmakers: ${j.bookmakers.join(", ")}<br>Odds fetched: ${j.odds_saved_at?new Date(j.odds_saved_at).toLocaleString([],{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"live"}<br>Odds verified: ${j.odds_verified_at?new Date(j.odds_verified_at).toLocaleTimeString():"not re-verified"}<br>Expected value: ${(j.expected_value*100).toFixed(1)}%</div>
-${j.warnings.map(w=>`<div class="note">${w}</div>`).join("")}
-${ro?"":`<div class="row"><button class="ghost" onclick="gen()">Regenerate</button><button class="ghost" onclick="save()">Save</button></div>`}<div class="row"><button class="ghost" onclick="share()">Share link</button><button class="ghost" onclick="safer()">Safer version</button></div></div>`+
-j.legs.map(c=>`<div class="tix"><div class="k"><span>${day(c.kickoff)}</span><b>${tm(c.kickoff)}</b>${c.future_day>0?`<span class="fut">+${c.future_day}d</span>`:""}</div>
-<div class="m"><small>${c.league_label}</small><h3>${c.home} v ${c.away}</h3><span class="pick">${c.label}</span><span class="pill ${c.confidence}">${c.confidence}</span></div>
-<div class="o"><b>${c.odds.toFixed(2)}</b><small>${c.book_title}</small></div>
-<div class="bars"><div class="bar"><span>FOLEX</span><i><s style="width:${f(c.p)}%"></s></i><span>${f(c.p)}%</span></div><div class="bar mk"><span>Market</span><i><s style="width:${f(c.p_market)}%"></s></i><span>${f(c.p_market)}%</span></div></div>
+$("out").innerHTML=`<div class="ho"><div class="lbl">Your total odds${j.target_reached?"":" · closest alternative"} <span>asked ${j.requested_odds.toFixed(2)}</span></div><div class="big">${j.combined_odds.toFixed(2)}</div>
+<div class="s3"><div class="st"><small>Wins together</small><b>${f(j.joint_probability)}%</b></div><div class="st"><small>Picks</small><b>${j.selections}</b></div><div class="st"><small>Risk</small><b>${j.risk}</b></div></div>
+<div class="meta">${j.dates.length} date(s) · ${j.bookmakers.join(", ")}<br>Odds fetched: ${j.odds_saved_at?new Date(j.odds_saved_at).toLocaleString([],{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"live"}<br>Odds verified: ${j.odds_verified_at?new Date(j.odds_verified_at).toLocaleTimeString():"not re-verified"}<br>Expected value: ${(j.expected_value*100).toFixed(1)}%</div>
+${j.warnings.map(w=>`<div class="wn">${w}</div>`).join("")}
+${ro?"":`<div class="acts"><button class="pl" onclick="gen()">Regenerate</button><button class="pl" onclick="save()">Save</button></div>`}<div class="acts"><button class="pl y" onclick="safer()">Safer version</button><button class="pl" onclick="share()">Share link</button></div></div>`+
+j.legs.map(c=>`<div class="cd"><div class="cr2"><div class="cr" style="background:#1230D6">${ini(c.home)}</div><div class="cr" style="background:#101828;margin-left:-12px">${ini(c.away)}</div></div>
+<div><div class="lg">${c.league_label} · ${day(c.kickoff)} ${tm(c.kickoff)}${c.future_day>0?` <span class="fu">+${c.future_day} day</span>`:""}</div><div class="pk">${c.label}</div><div class="tm">${c.home} v ${c.away} · ${c.market_label}</div></div>
+<div class="oc">${c.odds.toFixed(2)}<small>${c.book_title}</small></div>
+<div class="chs"><span class="ch">Our chance ${f(c.p)}%</span><span class="ch mk">Market ${f(c.p_market)}%</span><span class="pill ${c.confidence}">${c.confidence}</span></div>
 <details><summary>Why this pick · edge ${(c.edge*100).toFixed(1)}pp</summary>${c.explanation||"Shared snapshot: model details not included."}${ro?"":`<br><button class="ghost" style="margin-top:8px" onclick="excl.push('${c.fixture_id}');gen()">Remove and rebuild</button>`}</details></div>`).join("")+
-`<div id="safe"></div><div style="color:var(--mut);font-size:13px;padding:6px">Probabilities are estimates, not guarantees. 18+. Gamble responsibly.</div>`}
+`<div id="safe"></div><div class="disc">Estimates, not guarantees. 18+. Gamble responsibly.</div>`}
 async function save(){await fetch("/api/saved",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(last)});alert("Saved")}
 async function saved(){const r=await (await fetch("/api/saved")).json();$("p2").innerHTML=r.map(s=>`<div class="panel"><b style="font:700 26px var(--num);color:var(--amber)">${s.combined_odds.toFixed(2)}</b> <span style="color:var(--mut)">${s.selections} legs, saved ${s.created}</span><div style="color:var(--mut);margin-top:6px">${s.legs.map(l=>l.home+" v "+l.away+": "+l.label+" @"+l.odds).join("<br>")}</div><button class="ghost" style="margin-top:10px" onclick="fetch('/api/saved/${s.id}',{method:'DELETE'}).then(saved)">Delete</button></div>`).join("")||"<div style='color:var(--mut)'>Nothing saved yet. Build an accumulator and tap Save.</div>"}
 
