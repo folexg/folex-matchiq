@@ -32,17 +32,26 @@ class EloModel(LeagueModel):
     def ensure(self):
         with self.lock:
             if time.time() - self.fitted_at < REFRESH: return
+            err = None
             try:
-                r = httpx.get(f"http://api.clubelo.com/{date.today().isoformat()}", timeout=30); r.raise_for_status()
+                r = None
+                for scheme in ("https", "http"):       # follow redirects; fall back if one scheme is refused
+                    try:
+                        r = httpx.get(f"{scheme}://api.clubelo.com/{date.today().isoformat()}", timeout=30, follow_redirects=True,
+                                      headers={"User-Agent": "Mozilla/5.0 (FOLEX MATCHIQ)"}); r.raise_for_status(); break
+                    except Exception as ex: err = f"{scheme}: {ex}"; r = None
+                if r is None: raise RuntimeError(err)
+                err = None
                 rat, names = {}, {}
                 for row in csv.DictReader(io.StringIO(r.text)):
                     try: rat[_key(row["Club"])] = float(row["Elo"]); names[_key(row["Club"])] = row["Club"]
                     except (KeyError, ValueError): continue
                 if len(rat) > 100: self.ratings, self.names, self.cache, self.fitted_at = rat, names, {}, time.time()
                 log.info("ClubElo ratings loaded: %d clubs", len(rat))
-            except Exception as e: log.warning("ClubElo fetch failed: %s", e)
+            except Exception as ex: err = str(ex); log.warning("ClubElo fetch failed: %s", ex)
             self.teams = sorted(self.names.values())
-            self.quality = dict(source="ClubElo", clubs=len(self.ratings), unmatched_names=sorted(self.unmatched), backtested=False)
+            if len(self.ratings) <= 100 and err is None: err = "ClubElo returned too few clubs"
+            self.quality = dict(source="ClubElo", clubs=len(self.ratings), unmatched_names=sorted(self.unmatched), backtested=False, last_error=err)
 
     def resolve(self, name):
         k = _key(name); R = self.ratings
