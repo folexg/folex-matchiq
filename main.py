@@ -1,4 +1,4 @@
-import os, logging, threading, time, hmac
+import os, json, logging, threading, time, hmac
 from datetime import date
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
@@ -41,7 +41,9 @@ def health():
                 leagues={k: dict(label=v[2], teams=len(models.m[k].teams)) for k, v in LEAGUES.items()})
 
 @app.get("/api/model-quality")
-def model_quality(): return {k: models.m[k].quality for k in LEAGUES}
+def model_quality():
+    clean = lambda o: o.item() if hasattr(o, "item") else str(o)       # numpy numbers/bools -> plain JSON types
+    return json.loads(json.dumps({k: models.m[k].quality for k in LEAGUES}, default=clean))
 
 @app.get("/api/odds-status")
 def odds_status(): return provider.status()

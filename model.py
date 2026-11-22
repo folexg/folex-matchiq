@@ -103,7 +103,7 @@ class LeagueModel:
                 except Exception as e: self.quality = None; log.warning("backtest failed: %s", e)
             q = self.quality
             helps = bool(q) and q["adjusted"]["brier_1x2"] < q["base"]["brier_1x2"] - 0.001 and q["adjusted"]["brier_over25"] <= q["base"]["brier_over25"] + 0.001
-            self.use_adj = ADJUST == "1" or (ADJUST == "auto" and helps)
+            self.use_adj = bool(ADJUST == "1" or (ADJUST == "auto" and helps))
             if self.quality is not None:
                 self.quality["nudges_in_use"] = self.use_adj
                 if self.quality.get("blend"): self.market_weight = self.quality["blend"]["market_weight"]
