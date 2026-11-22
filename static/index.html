@@ -83,7 +83,7 @@ const G=[
 ["Min probability","The lowest chance (in %) a single selection must have to be considered. Higher = safer legs but fewer options."],
 ["Tolerance","How far the combined odds may land from your target. 5% on 5.00 allows 4.75 to 5.25. Wider tolerance makes a result easier to find."],
 ["Markets","Which bet types the site may use. Automatic uses all that have real odds."],
-["Leagues","Only these five are used: Premier League, La Liga, Serie A, Bundesliga, Ligue 1. Tap to turn one off."],
+["Leagues","Premier League, La Liga, Serie A, Bundesliga, Ligue 1 and the Champions League. Tap a league to turn it off. Champions League picks use cross-league club ratings (ClubElo) instead of the results model, so they are rougher and have no corners."],
 ["Match Result","Who wins after 90 minutes: home win, draw or away win."],
 ["Total Goals","Over/Under a goal line. Over 2.5 means 3 or more goals in the match; Under 2.5 means 2 or fewer."],
 ["BTTS","Both Teams To Score. Yes = each team scores at least once. No = at least one team fails to score."],
@@ -110,9 +110,10 @@ const G=[
 ["Corners","Over/Under on total corners in the match, from a team corner-rate model. A rougher model than goals, so confidence is capped at Medium."],
 ["Half-time / Full-time","Predict the result at half time and at full time together, for example Draw / Home. It assumes 45% of goals come in the first half, so it is rough and always rated Low confidence. Its chances are usually below the 70% minimum, so lower that to see any."],
 ["To qualify","Not used. It only exists for knockout ties, and these five leagues have none."],
+["Form, rest and head-to-head","Each match starts from a long-run team strength model. Then small capped nudges are added: recent form (last 6 league games against what the model expected, at most 12%), head-to-head (last 4 meetings, at most 5%) and short rest (3 days or less, minus 3%). Only league games are known, so cup and European matches are not counted. Injuries and line-ups are not used."],
 ["Refresh button","The small circle at the bottom right. It needs a password and fetches new odds, which spends API credits. The site reuses saved odds for about 3 days and also refreshes a league by itself when new matches appear."],
 ["Guarantee","Nothing here is guaranteed. Probabilities are estimates and any bet can lose. 18+. Gamble responsibly."]];
-const L={epl:"Premier League",laliga:"La Liga",seriea:"Serie A",bundesliga:"Bundesliga",ligue1:"Ligue 1"};let on=new Set(Object.keys(L)),excl=[],last=null;
+const L={epl:"Premier League",laliga:"La Liga",seriea:"Serie A",bundesliga:"Bundesliga",ligue1:"Ligue 1",ucl:"Champions League"};let on=new Set(Object.keys(L)),excl=[],last=null;
 const $=i=>document.getElementById(i);$("start").value=new Date().toISOString().slice(0,10);
 [2,3,5,10,20,50,100].forEach(v=>{const s=document.createElement("span");s.textContent=v.toFixed(2);s.onclick=()=>$("target").value=v;$("tg").append(s)});
 Object.entries(L).forEach(([k,v])=>{const s=document.createElement("span");s.textContent=v;s.className="on";s.onclick=()=>{on.has(k)?on.delete(k):on.add(k);s.classList.toggle("on")};$("lg").append(s)});
