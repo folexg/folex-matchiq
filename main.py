@@ -40,6 +40,9 @@ def health():
     return dict(provider=provider.name, demo=provider.demo, credits_remaining=getattr(provider, "remaining", None),
                 leagues={k: dict(label=v[2], teams=len(models.m[k].teams)) for k, v in LEAGUES.items()})
 
+@app.get("/api/model-quality")
+def model_quality(): return {k: models.m[k].quality for k in LEAGUES}
+
 @app.get("/api/odds-status")
 def odds_status(): return provider.status()
 
