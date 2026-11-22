@@ -3,7 +3,7 @@ from collections import defaultdict
 from datetime import datetime, timezone, timedelta, date
 from providers import LEAGUES, ProviderError
 
-BLEND = float(os.getenv("MARKET_BLEND", 0.3))
+BLEND_ENV = os.getenv("MARKET_BLEND")      # set to force a fixed market weight; otherwise each league uses its backtested weight
 MKT_LABEL = {"h2h": "Match Result", "totals": "Total Goals", "btts": "Both Teams To Score", "double_chance": "Double Chance", "draw_no_bet": "Draw No Bet", "spreads": "Handicap", "corners": "Corners", "halftime_fulltime": "Half-time / Full-time"}
 
 def _label(c):
@@ -34,13 +34,14 @@ def candidates(fx, model, cfg):
         k = (q["market"], q["selection"], q["line"])
         if k not in best or q["price"] > best[k]["price"]: best[k] = q
     out = []
-    lh, la = model.lambdas(h, a)
+    when = fx["kickoff"].date(); lh, la = model.lambdas(h, a, when); adj = model.notes(h, a, when)
     for (mk, sel, ln), q in best.items():
         if cfg.markets and mk not in cfg.markets: continue
         if mk in ("totals", "corners") and (ln is None or abs(ln % 1 - .5) > 1e-9): continue
-        pm = model.prob(h, a, mk, sel, ln); pk = nv.get((mk, sel, ln))
+        pm = model.prob(h, a, mk, sel, ln, when); pk = nv.get((mk, sel, ln))
         if pm is None or not pk: continue
-        pk = sum(pk) / len(pk); p = (1 - BLEND) * pm + BLEND * pk       # market-anchored calibration
+        w = float(BLEND_ENV) if BLEND_ENV else (model.market_weight if model.market_weight is not None else 0.3)
+        pk = sum(pk) / len(pk); p = (1 - w) * pm + w * pk       # market-anchored calibration
         ev, edge = p * q["price"] - 1, p - pk
         games = min(model.games[h], model.games[a])
         if p < cfg.min_prob or ev < cfg.min_ev: continue
@@ -49,12 +50,13 @@ def candidates(fx, model, cfg):
                  odds=q["price"], book=q["book"], book_title=q["book_title"], updated=q["updated"],
                  p_model=round(pm, 4), p_market=round(pk, 4), p=round(p, 4), edge=round(edge, 4), ev=round(ev, 4),
                  games=games, confidence="High" if games >= 25 and p >= .65 else "Medium" if games >= 15 else "Low",
-                 explanation=f"Dixon-Coles xG {lh:.2f}-{la:.2f}; model {pm:.0%}, de-margined market {pk:.0%}, blended {p:.0%}.")
+                 explanation=f"{model.engine} xG {lh:.2f}-{la:.2f}; model {pm:.0%}, de-margined market {pk:.0%}, blended {p:.0%}.")
         if mk == "corners":
             c["explanation"] = f"Team corner rates with negative-binomial totals; model {pm:.0%}, de-margined market {pk:.0%}, blended {p:.0%}."
             if c["confidence"] == "High": c["confidence"] = "Medium"
         if mk == "halftime_fulltime":
             c["explanation"] = f"Assumes 45% of goals come in the first half (rough); model {pm:.0%}, market {pk:.0%}, blended {p:.0%}."; c["confidence"] = "Low"
+        if adj and mk != "corners": c["explanation"] += " " + "; ".join(adj) + "."
         c["label"] = _label(c); out.append(c)
     return out
 

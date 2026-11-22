@@ -12,6 +12,7 @@ LEAGUES = {  # key: (The Odds API sport key, football-data code, label)
     "seriea": ("soccer_italy_serie_a", "I1", "Italian Serie A"),
     "bundesliga": ("soccer_germany_bundesliga", "D1", "German Bundesliga"),
     "ligue1": ("soccer_france_ligue_one", "F1", "French Ligue 1"),
+    "ucl": ("soccer_uefa_champs_league", "ELO", "UEFA Champions League"),
 }
 
 class ProviderError(Exception): pass
