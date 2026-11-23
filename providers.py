@@ -22,6 +22,7 @@ def _ts(s): return datetime.fromisoformat(s.replace("Z", "+00:00"))
 class OddsProvider(ABC):
     name, demo, meta = "base", False, {}
     def status(self): return dict(leagues={}, credits_remaining=None)
+    def cached_fixtures(self, league): return self.fixtures(league)      # never spends credits on the real provider
     @abstractmethod
     def fixtures(self, league: str, force: bool = False) -> list[dict]: ...
 
@@ -33,7 +34,7 @@ class TheOddsApi(OddsProvider):
         self.autodetect = os.getenv("ODDS_AUTO_DETECT", "1") == "1"
         self.min_refresh = float(os.getenv("ODDS_AUTO_REFRESH_MIN_HOURS", 12)) * 3600
         self.detect_every = float(os.getenv("ODDS_DETECT_MINUTES", 60)) * 60
-        self.last_check, self.meta = {}, {}
+        self.last_check, self.meta, self.fail_until = {}, {}, {}
         self.max_age = float(os.getenv("MAX_ODDS_AGE_HOURS", 6)) * 3600
         self.extra = [m for m in os.getenv("ODDS_EXTRA_MARKETS", "btts,double_chance,draw_no_bet,alternate_totals,alternate_spreads,alternate_totals_corners,halftime_fulltime").split(",") if m]
         self.extra_regions = os.getenv("ODDS_EXTRA_REGIONS", "uk")
@@ -116,13 +117,24 @@ class TheOddsApi(OddsProvider):
         r = self._get(f"https://api.the-odds-api.com/v4/sports/{sport}/odds", {"regions": self.regions, "markets": "h2h,totals"})
         if r.status_code >= 400: raise ProviderError(f"Odds API error {r.status_code}")
         log.info("odds %s fetched, credits remaining %s", league, self.remaining)
-        out = []
-        for ev in r.json():
+        out, events = [], r.json()
+        near = sum(1 for ev in events if now < _ts(ev["commence_time"]) and (_ts(ev["commence_time"]) - now).days < self.extra_days)
+        cost = near * len(self.extra) * max(1, len(self.extra_regions.split(",")))
+        try_extras = bool(self.extra)
+        try:
+            if try_extras and self.remaining is not None and int(self.remaining) < cost + 5:
+                try_extras = False; log.warning("%s: %s credits left, extras need about %d: skipping extra markets", league, self.remaining, cost)
+        except ValueError: pass
+        for ev in events:
             ko = _ts(ev["commence_time"])
             if ko <= now: continue            # never treat started/completed games as upcoming
             fx = dict(id=ev["id"], league=league, home=ev["home_team"], away=ev["away_team"], kickoff=ko, quotes=self._quotes(ev, now))
+            ex = []
+            if try_extras:
+                try: ex = self._extras(sport, fx, now, force)
+                except ProviderError as e: try_extras = False; log.warning("%s: extras stopped (%s); keeping main odds", league, e)
             seen, uq = set(), []
-            for q in fx["quotes"] + self._extras(sport, fx, now, force):      # drop duplicates (main + alternate lines)
+            for q in fx["quotes"] + ex:      # drop duplicates (main + alternate lines)
                 k = (q["book"], q["market"], q["selection"], q["line"])
                 if k not in seen: seen.add(k); uq.append(q)
             fx["quotes"] = uq
@@ -136,8 +148,11 @@ class TheOddsApi(OddsProvider):
             if (now - fetched).total_seconds() < self.snap_ttl and not self._has_new_events(league, fx, fetched, now):
                 self.meta[league] = dict(fetched_at=fetched.isoformat(), stale=False)
                 return self._upcoming(fx, now)
+        if not snap and time.time() < self.fail_until.get(league, 0):
+            raise ProviderError("Odds for this league could not be fetched a moment ago; retrying shortly")
         try: out = self._fetch(league, force, now)
         except ProviderError as e:
+            if not snap: self.fail_until[league] = time.time() + 600      # stop retrying (and spending credits) for 10 minutes
             if snap and not force:       # credits gone or API down: reuse saved odds, clearly flagged
                 log.warning("%s: %s; using saved odds", league, e)
                 self.meta[league] = dict(fetched_at=snap[0].isoformat(), stale=True)
@@ -145,6 +160,10 @@ class TheOddsApi(OddsProvider):
             raise
         self.store.put_snapshot(league, out); self.meta[league] = dict(fetched_at=now.isoformat(), stale=False)
         return out
+
+    def cached_fixtures(self, league):
+        snap = self.store.get_snapshot(league); now = datetime.now(timezone.utc)
+        return self._upcoming(snap[1], now) if snap else []
 
     def refresh_all(self):
         errs = {}
