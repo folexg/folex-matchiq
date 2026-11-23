@@ -227,7 +227,7 @@ class LeagueModel:
             m._append_hist(r)
         if n < 20: return None
         blend = None
-        if len(MP) >= 40:   # choose how much weight the market gets by out-of-sample log loss
+        if len(MP) >= 30:   # choose how much weight the market gets by out-of-sample log loss
             ll = lambda w: -sum(math.log(max((1 - w) * p[o] + w * q[o], 1e-9)) for p, q, o in MP) / len(MP)
             bw = min((x / 10 for x in range(11)), key=ll)
             blend = dict(market_weight=bw, matches=len(MP), logloss_model=round(ll(0), 4), logloss_market=round(ll(1), 4), logloss_blend=round(ll(bw), 4))

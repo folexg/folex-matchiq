@@ -3,6 +3,8 @@ from collections import defaultdict
 from datetime import datetime, timezone, timedelta, date
 from providers import LEAGUES, ProviderError
 
+MARKET_ONLY = os.getenv("MARKET_ONLY_FALLBACK", "1") == "1"      # leagues/teams without a rating model use market-implied probability only
+DEFAULT_W = float(os.getenv("MARKET_BLEND_DEFAULT", 1.0))          # backtests so far favour the market, so no-backtest leagues lean on it
 BLEND_ENV = os.getenv("MARKET_BLEND")      # set to force a fixed market weight; otherwise each league uses its backtested weight
 MKT_LABEL = {"h2h": "Match Result", "totals": "Total Goals", "btts": "Both Teams To Score", "double_chance": "Double Chance", "draw_no_bet": "Draw No Bet", "spreads": "Handicap", "corners": "Corners", "halftime_fulltime": "Half-time / Full-time"}
 
@@ -20,7 +22,8 @@ def _label(c):
 def candidates(fx, model, cfg):
     """Turn one fixture's real quotes + model probabilities into scored candidate legs."""
     h, a = model.resolve(fx["home"]), model.resolve(fx["away"])
-    if not (h and a and model.usable(h, a)): return []
+    rated = bool(h and a and model.usable(h, a))
+    if not rated and not MARKET_ONLY: return []
     groups = defaultdict(list)                       # (book, market, line) -> quotes
     for q in fx["quotes"]: groups[(q["book"], q["market"], q["line"])].append(q)
     nv = defaultdict(list)                           # margin-removed probs per outcome across books
@@ -34,27 +37,31 @@ def candidates(fx, model, cfg):
         k = (q["market"], q["selection"], q["line"])
         if k not in best or q["price"] > best[k]["price"]: best[k] = q
     out = []
-    when = fx["kickoff"].date(); lh, la = model.lambdas(h, a, when); adj = model.notes(h, a, when)
+    when = fx["kickoff"].date(); lh, la, adj = 0.0, 0.0, []
+    if rated: lh, la = model.lambdas(h, a, when); adj = model.notes(h, a, when)
     for (mk, sel, ln), q in best.items():
         if cfg.markets and mk not in cfg.markets: continue
         if mk in ("totals", "corners") and (ln is None or abs(ln % 1 - .5) > 1e-9): continue
-        pm = model.prob(h, a, mk, sel, ln, when); pk = nv.get((mk, sel, ln))
-        if pm is None or not pk: continue
-        w = float(BLEND_ENV) if BLEND_ENV else (model.market_weight if model.market_weight is not None else 0.3)
-        pk = sum(pk) / len(pk); p = (1 - w) * pm + w * pk       # market-anchored calibration
+        pm = model.prob(h, a, mk, sel, ln, when) if rated else None; pk = nv.get((mk, sel, ln))
+        if not pk or (pm is None and rated): continue
+        pk = sum(pk) / len(pk)
+        if pm is None: pm = pk                                     # no rating model: market-implied only
+        w = 1.0 if not rated else float(BLEND_ENV) if BLEND_ENV else (model.market_weight if model.market_weight is not None else DEFAULT_W)
+        p = (1 - w) * pm + w * pk       # market-anchored calibration
         ev, edge = p * q["price"] - 1, p - pk
-        games = min(model.games[h], model.games[a])
+        games = min(model.games[h], model.games[a]) if rated else 20
         if p < cfg.min_prob or ev < cfg.min_ev: continue
         c = dict(fixture_id=fx["id"], league=fx["league"], league_label=LEAGUES[fx["league"]][2], home=fx["home"], away=fx["away"],
                  kickoff=fx["kickoff"].isoformat(), market=mk, market_label=MKT_LABEL[mk], selection=sel, line=ln,
                  odds=q["price"], book=q["book"], book_title=q["book_title"], updated=q["updated"],
                  p_model=round(pm, 4), p_market=round(pk, 4), p=round(p, 4), edge=round(edge, 4), ev=round(ev, 4),
                  games=games, confidence="High" if games >= 25 and p >= .65 else "Medium" if games >= 15 else "Low",
-                 explanation=f"{model.engine} xG {lh:.2f}-{la:.2f}; model {pm:.0%}, de-margined market {pk:.0%}, blended {p:.0%}.")
-        if mk == "corners":
+                 explanation=f"{getattr(model, 'engine', 'Model')} xG {lh:.2f}-{la:.2f}; model {pm:.0%}, de-margined market {pk:.0%}, blended {p:.0%}.")
+        if not rated: c["explanation"] = "Market-implied probability only (no rating model for these teams), so there is no model edge."
+        if rated and mk == "corners":
             c["explanation"] = f"Team corner rates with negative-binomial totals; model {pm:.0%}, de-margined market {pk:.0%}, blended {p:.0%}."
             if c["confidence"] == "High": c["confidence"] = "Medium"
-        if mk == "halftime_fulltime":
+        if rated and mk == "halftime_fulltime":
             c["explanation"] = f"Assumes 45% of goals come in the first half (rough); model {pm:.0%}, market {pk:.0%}, blended {p:.0%}."; c["confidence"] = "Low"
         if adj and mk != "corners": c["explanation"] += " " + "; ".join(adj) + "."
         c["label"] = _label(c); out.append(c)

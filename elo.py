@@ -27,19 +27,20 @@ class EloModel(LeagueModel):
     engine = "ClubElo rating"
     def __init__(self):
         super().__init__("ELO"); self.ratings, self.names, self.unmatched, self.cache = {}, {}, set(), {}
-        self.games = _Games(); self.quality = None
+        self.games = _Games(); self.quality = None; self.last_try = 0
 
     def ensure(self):
         with self.lock:
             if time.time() - self.fitted_at < REFRESH: return
-            err = None
+            if not self.ratings and time.time() - self.last_try < 600: return      # back off for 10 minutes after a failure
+            self.last_try = time.time(); err = None
             try:
                 r = None
                 for scheme in ("https", "http"):       # follow redirects; fall back if one scheme is refused
                     try:
-                        r = httpx.get(f"{scheme}://api.clubelo.com/{date.today().isoformat()}", timeout=30, follow_redirects=True,
+                        r = httpx.get(f"{scheme}://api.clubelo.com/{date.today().isoformat()}", timeout=10, follow_redirects=True,
                                       headers={"User-Agent": "Mozilla/5.0 (FOLEX MATCHIQ)"}); r.raise_for_status(); break
-                    except Exception as ex: err = f"{scheme}: {ex}"; r = None
+                    except Exception as ex: err = (err + " | " if err else "") + f"{scheme}: {str(ex)[:90]}"; r = None
                 if r is None: raise RuntimeError(err)
                 err = None
                 rat, names = {}, {}
