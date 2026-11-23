@@ -45,6 +45,8 @@ details{grid-column:1/4;border-top:1px solid var(--line);padding-top:9px;font-si
 .pick{display:inline-block;background:var(--ink);color:#fff;border-radius:99px;padding:2px 11px;font-weight:700;font-size:14px}
 .sb .note,.panel .note{color:var(--amber);font-size:13px;margin-top:10px}
 .gl{background:var(--bone);color:var(--ink);border-radius:18px;padding:13px 15px;margin-bottom:8px;cursor:pointer}.gl b{font:800 20px var(--disp);text-transform:uppercase}.gl div{color:var(--mut);margin-top:6px}
+.hm{display:grid;grid-template-columns:22px repeat(7,1fr);gap:3px;font:600 11px var(--body);text-align:center;color:var(--mut)}.hm div{padding:7px 0;border-radius:6px}
+.hm .c{color:var(--ink)}.hm .h{padding:3px 0}
 .row{display:flex;gap:8px;margin-top:6px}.row .ghost{flex:1}
 .disc{color:#DCE3FF;font-size:13px;padding:6px 2px}
 #rfb{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:34px;height:34px;padding:0;border-radius:50%;border:0;background:var(--yel);color:var(--ink);font-size:17px;line-height:1;opacity:.85;cursor:pointer;z-index:5}
@@ -62,8 +64,8 @@ footer{text-align:center;padding:18px 16px 40px;color:#DCE3FF;font-size:13px}foo
 <div class="board"><input id="target" type="number" step="0.01" value="5" inputmode="decimal"><span>decimal odds</span></div>
 <div class="chips" id="tg" style="margin-top:10px"></div>
 <div class="grid"><div><label>Start date</label><input id="start" type="date"></div><div><label>Search days ahead</label><input id="days" type="number" value="7" min="0" max="21"></div>
-<div><label>Min probability (%)</label><input id="minp" type="number" value="70"></div>
-<div><label>Tolerance (%)</label><input id="tol" type="number" value="5"></div></div>
+<div><label>Min probability (%)</label><input id="minp" type="number" value="65"></div>
+</div>
 <label>Markets</label><select id="mk"><option value="">Automatic</option><option value="h2h">Match result</option><option value="totals">Total goals (all lines)</option><option value="btts">Both teams to score</option><option value="double_chance">Double chance</option><option value="draw_no_bet">Draw no bet</option><option value="spreads">Handicap</option><option value="corners">Corners</option><option value="halftime_fulltime">Half-time / Full-time</option></select>
 <label>Leagues</label><div class="chips" id="lg"></div>
 <button class="go" onclick="gen()">Build accumulator</button><div id="err" class="err"></div><div id="ost" style="color:var(--mut);font-size:12px;margin-top:8px"></div></div>
@@ -81,7 +83,6 @@ const G=[
 ["Start date","The first day the site looks for matches. Default is today. Matches already started are never used."],
 ["Search days ahead","If today's matches can't make your target, the site adds the next day, then the next, up to this limit. Legs from later days show a +1d, +2d tag."],
 ["Min probability","The lowest chance (in %) a single selection must have to be considered. Higher = safer legs but fewer options."],
-["Tolerance","How far the combined odds may land from your target. 5% on 5.00 allows 4.75 to 5.25. Wider tolerance makes a result easier to find."],
 ["Markets","Which bet types the site may use. Automatic uses all that have real odds."],
 ["Leagues","Premier League, La Liga, Serie A, Bundesliga, Ligue 1 and the Champions League. Tap a league to turn it off. Champions League picks use cross-league club ratings (ClubElo) instead of the results model, so they are rougher and have no corners."],
 ["Match Result","Who wins after 90 minutes: home win, draw or away win."],
@@ -108,7 +109,7 @@ const G=[
 ["Handicap","A team starts a match with a goal head start or deficit. Home -1.5 means the home side must win by 2 or more. Only half-goal lines are used so there are no refunds."],
 ["Alternate totals","Over/Under goal lines beyond the main one, such as Over 1.5 or Under 4.5. They are merged with the normal Total Goals market."],
 ["Corners","Over/Under on total corners in the match, from a team corner-rate model. A rougher model than goals, so confidence is capped at Medium."],
-["Half-time / Full-time","Predict the result at half time and at full time together, for example Draw / Home. It assumes 45% of goals come in the first half, so it is rough and always rated Low confidence. Its chances are usually below the 70% minimum, so lower that to see any."],
+["Half-time / Full-time","Predict the result at half time and at full time together, for example Draw / Home. It assumes 45% of goals come in the first half, so it is rough and always rated Low confidence. Its chances are usually below the 65% minimum, so lower that to see any."],
 ["To qualify","Not used. It only exists for knockout ties, and these five leagues have none."],
 ["Form, rest and head-to-head","Each match starts from a long-run team strength model. Then small capped nudges are added: recent form (last 6 league games against what the model expected, at most 12%), head-to-head (last 4 meetings, at most 5%) and short rest (3 days or less, minus 3%). Only league games are known, so cup and European matches are not counted. Injuries and line-ups are not used."],
 ["Refresh button","The small circle at the bottom right. It needs a password and fetches new odds, which spends API credits. The site reuses saved odds for about 3 days and also refreshes a league by itself when new matches appear."],
@@ -121,7 +122,7 @@ fetch("/api/health").then(r=>r.json()).then(h=>{$("prov").textContent=h.provider
 function gl(){const q=$("q").value.trim().toLowerCase();$("gl").innerHTML=G.filter(([t,d])=>!q||(t+" "+d).toLowerCase().includes(q)).map(([t,d])=>`<div class="gl" onclick="this.lastElementChild.hidden=!this.lastElementChild.hidden"><b>${t}</b><div ${q?"":"hidden"}>${d}</div></div>`).join("")||"<div style='color:var(--mut)'>No match. Try another word.</div>"}gl();
 function tab(n){[1,2,3].forEach(i=>{$("p"+i).hidden=i!=n;$("t"+i).classList.toggle("on",i==n)});if(n==2)saved()}
 async function gen(){$("err").textContent="Analysing fixtures and prices…";
-const b={target_odds:+$("target").value,start_date:$("start").value,max_days:+$("days").value,min_prob:$("minp").value/100,tolerance:$("tol").value/100,bookmaker:null,markets:$("mk").value?[$("mk").value]:null,leagues:[...on],exclude:excl};
+const b={target_odds:+$("target").value,start_date:$("start").value,max_days:+$("days").value,min_prob:$("minp").value/100,bookmaker:null,markets:$("mk").value?[$("mk").value]:null,leagues:[...on],exclude:excl};
 const r=await fetch("/api/accumulator",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});const j=await r.json();
 if(!r.ok){$("err").textContent=j.detail;$("out").innerHTML="";return}$("err").textContent="";last=j;render(j);$("out").scrollIntoView({behavior:"smooth"})}
 const ini=n=>{const w=n.replace(/[^A-Za-z ]/g," ").split(" ").filter(Boolean);return(w.length>1?w[0][0]+w[1][0]:(w[0]||"?").slice(0,2)).toUpperCase()};
@@ -182,5 +183,6 @@ async function ost(){try{const s=await (await fetch("/api/odds-status")).json(),
 function rfOpen(){$("rfs").textContent="Fetches fresh odds and uses API credits.";rf.showModal();fetch("/api/odds-status").then(r=>r.json()).then(s=>{const t=Object.values(s.leagues).filter(Boolean).map(x=>x.fetched_at).sort();$("rfs").textContent=(t.length?"Saved odds are from "+ago(t[0])+". ":"No saved odds yet. ")+"Refreshing uses API credits."})}
 async function rfGo(){$("rfg").disabled=true;$("rfs").textContent="Refreshing…";try{const r=await fetch("/api/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("rfp").value})}),j=await r.json();
 if(!r.ok)$("rfs").textContent=j.detail;else{const e=Object.keys(j.errors||{});$("rfs").textContent=e.length?"Some leagues failed: "+e.join(", "):"Done. Odds are up to date.";$("rfp").value="";ost()}}catch(e){$("rfs").textContent="Could not reach the server."}$("rfg").disabled=false}
+
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js");
 </script></body></html>
