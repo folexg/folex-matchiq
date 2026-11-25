@@ -91,9 +91,9 @@ const G=[
 ["Double Chance","Covers two of three results: Home or Draw, Draw or Away, Home or Away. Safer, lower odds."],
 ["Draw No Bet","Pick a team to win. If the match is a draw your stake is returned."],
 ["Combined odds","The big number: all leg odds multiplied together."],
-["FOLEX probability","The model's estimated chance for a leg: a goals model (Dixon-Coles) on recent results, blended with the bookmakers' margin-free probability."],
+["FOLEX probability","The goals model's own estimate for the pick. It is shown as Model on each card. Tests so far show bookmaker prices are usually more accurate than the model, so the site ranks picks using mostly the market's chance. That is why Model and Market are often close."],
 ["Market probability","The chance implied by bookmaker prices after removing their margin."],
-["Edge","FOLEX probability minus market probability, in percentage points. Positive means the model rates it likelier than the market does. It is an estimate, not proof."],
+["Edge","Model chance minus market chance, in percentage points. It shows where the model disagrees with the bookmakers. When they disagree, the bookmakers have usually been right, so treat it as a curiosity, not as value."],
 ["EV","Expected Value = probability x odds - 1. Positive means profitable on average if the probabilities are right. Most accumulators come out negative."],
 ["Confidence","Low, Medium or High based on how much match data the teams have and how likely the leg is."],
 ["All-win probability","Estimated chance every leg wins. It is low even when each leg looks likely, because the chances multiply. 5 legs at 70% each is about 17%."],
@@ -105,7 +105,7 @@ const G=[
 ["Save","Stores the accumulator under the Saved tab. On the free hosting plan, saved items reset when the site redeploys."],
 ["Demo mode","If the yellow banner shows, odds are synthetic and not real. Add the odds API key for real data."],
 ["Share link","Creates a link to this accumulator as it is now. Anyone with the link sees a snapshot of the picks and odds, and the odds may have moved since."],
-["Safer version","Built from the accumulator on screen with no new data. Legs rated Low confidence are removed. Goal lines move only when it helps: Over lines go down and Under lines go up, but only if the estimated price stays above about 1.25. Otherwise the line is kept. Odds are not shown, so check real prices with your bookmaker."],
+["Safer version","Built from the slip on screen with no new data and no credits. It keeps only the core markets: Over 1.5 goals, Under 4.5 goals or higher, Under 10.5 or more corners, Draw No Bet, Double Chance and handicaps of +1.5 or more. Over 2.5 and higher is moved to Over 1.5 or dropped. A win pick becomes Draw No Bet. Under lines step up a goal when the price stays worthwhile. Very short prices, draw picks and Low confidence legs are dropped. Odds are not shown, so check real prices with your bookmaker."],
 ["Handicap","A team starts a match with a goal head start or deficit. Home -1.5 means the home side must win by 2 or more. Only half-goal lines are used so there are no refunds."],
 ["Alternate totals","Over/Under goal lines beyond the main one, such as Over 1.5 or Under 4.5. They are merged with the normal Total Goals market."],
 ["Corners","Over/Under on total corners in the match, from a team corner-rate model. A rougher model than goals, so confidence is capped at Medium."],
@@ -136,8 +136,8 @@ ${ro?"":`<div class="acts"><button class="pl" onclick="gen()">Regenerate</button
 j.legs.map(c=>`<div class="cd"><div class="cr2"><div class="cr" style="background:#1230D6">${ini(c.home)}</div><div class="cr" style="background:#101828;margin-left:-12px">${ini(c.away)}</div></div>
 <div><div class="lg">${c.league_label} · ${day(c.kickoff)} ${tm(c.kickoff)}${c.future_day>0?` <span class="fu">+${c.future_day} day</span>`:""}</div><div class="pk">${c.label}</div><div class="tm">${c.home} v ${c.away} · ${c.market_label}</div></div>
 <div class="oc">${c.odds.toFixed(2)}<small>${c.book_title}</small></div>
-<div class="chs"><span class="ch">Our chance ${f(c.p)}%</span><span class="ch mk">Market ${f(c.p_market)}%</span><span class="pill ${c.confidence}">${c.confidence}</span></div>
-<details><summary>Why this pick · edge ${(c.edge*100).toFixed(1)}pp</summary>${c.explanation||"Shared snapshot: model details not included."}${ro?"":`<br><button class="ghost" style="margin-top:8px" onclick="excl.push('${c.fixture_id}');gen()">Remove and rebuild</button>`}</details></div>`).join("")+
+<div class="chs"><span class="ch">Model ${f(c.p_model??c.p)}%</span><span class="ch mk">Market ${f(c.p_market)}%</span><span class="pill ${c.confidence}">${c.confidence}</span></div>
+<details><summary>Why this pick · model vs market ${(((c.p_model??c.p)-c.p_market)*100).toFixed(1)}pp</summary>${c.explanation||"Shared snapshot: model details not included."}${ro?"":`<br><button class="ghost" style="margin-top:8px" onclick="excl.push('${c.fixture_id}');gen()">Remove and rebuild</button>`}</details></div>`).join("")+
 `<div id="safe"></div><div class="disc">Estimates, not guarantees. 18+. Gamble responsibly.</div>`}
 async function save(){await fetch("/api/saved",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(last)});alert("Saved")}
 async function saved(){const r=await (await fetch("/api/saved")).json();$("p2").innerHTML=r.map(s=>`<div class="panel"><b style="font:700 26px var(--num);color:var(--amber)">${s.combined_odds.toFixed(2)}</b> <span style="color:var(--mut)">${s.selections} legs, saved ${s.created}</span><div style="color:var(--mut);margin-top:6px">${s.legs.map(l=>l.home+" v "+l.away+": "+l.label+" @"+l.odds).join("<br>")}</div><button class="ghost" style="margin-top:10px" onclick="fetch('/api/saved/${s.id}',{method:'DELETE'}).then(saved)">Delete</button></div>`).join("")||"<div style='color:var(--mut)'>Nothing saved yet. Build an accumulator and tap Save.</div>"}
@@ -147,30 +147,40 @@ const unb64=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.
 async function pack(o){const u=new TextEncoder().encode(JSON.stringify(o));if(!window.CompressionStream)return"j"+b64(u);return"z"+b64(new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()))}
 async function unpack(s){const u=unb64(s.slice(1));if(s[0]=="j")return JSON.parse(new TextDecoder().decode(u));return JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text())}
 const slim=j=>({r:j.requested_odds,c:j.combined_odds,n:j.selections,j:j.joint_probability,k:j.risk,x:j.expected_value,v:j.odds_verified_at,t:j.target_reached,
-L:j.legs.map(c=>({h:c.home,a:c.away,g:c.league_label,k:c.kickoff,M:c.market_label,m:c.market,s:c.selection,n:c.line,t:c.label,o:c.odds,b:c.book_title,p:c.p,q:c.p_market,e:c.edge,c:c.confidence,f:c.future_day}))});
-const unslim=s=>{const legs=s.L.map(c=>({home:c.h,away:c.a,league_label:c.g,kickoff:c.k,market_label:c.M,market:c.m,selection:c.s,line:c.n,label:c.t,odds:c.o,book_title:c.b,p:c.p,p_market:c.q,edge:c.e,confidence:c.c,future_day:c.f,fixture_id:""}));
+L:j.legs.map(c=>({h:c.home,a:c.away,g:c.league_label,k:c.kickoff,M:c.market_label,m:c.market,s:c.selection,n:c.line,t:c.label,o:c.odds,b:c.book_title,p:c.p,pm:c.p_model,q:c.p_market,e:c.edge,c:c.confidence,f:c.future_day}))});
+const unslim=s=>{const legs=s.L.map(c=>({home:c.h,away:c.a,league_label:c.g,kickoff:c.k,market_label:c.M,market:c.m,selection:c.s,line:c.n,label:c.t,odds:c.o,book_title:c.b,p:c.p,p_model:c.pm,p_market:c.q,edge:c.e,confidence:c.c,future_day:c.f,fixture_id:""}));
 return{requested_odds:s.r,combined_odds:s.c,selections:s.n,joint_probability:s.j,risk:s.k,expected_value:s.x,odds_verified_at:s.v,target_reached:s.t,legs,
 dates:[...new Set(legs.map(l=>l.kickoff.slice(0,10)))],bookmakers:[...new Set(legs.map(l=>l.book_title))],warnings:["Shared snapshot: odds may have moved since it was created."]}};
 async function share(){if(!last)return;const url=location.origin+location.pathname+"#s="+await pack(slim(last)),text="FOLEX MATCHIQ accumulator: "+last.combined_odds.toFixed(2)+" odds, "+last.selections+" legs";
 try{if(navigator.share){await navigator.share({title:"FOLEX MATCHIQ",text,url});return}}catch(e){if(e.name=="AbortError")return}
 try{await navigator.clipboard.writeText(url);alert("Link copied")}catch(e){prompt("Copy this link:",url)}}
-const MINODDS=1.25,pcdf=(k,l)=>{let s=0,t=Math.exp(-l);for(let i=0;i<=k;i++){s+=t;t*=l/(i+1)}return s},pTot=(sel,line,l)=>{const c=pcdf(Math.floor(line),l);return sel=="over"?1-c:c};
+const MINODDS=1.16,pcdf=(k,l)=>{let s=0,t=Math.exp(-l);for(let i=0;i<=k;i++){s+=t;t*=l/(i+1)}return s},pTot=(sel,line,l)=>{const c=pcdf(Math.floor(line),l);return sel=="over"?1-c:c};
 function lam(sel,line,p){let lo=.05,hi=9;for(let i=0;i<50;i++){const m=(lo+hi)/2,v=pTot(sel,line,m);if(sel=="over"?v<p:v>p)lo=m;else hi=m}return(lo+hi)/2}
 function safeLine(c){/* estimates only, no API: rough Poisson goal curve fitted to the market probability, price kept above MINODDS */
 if(!c.p_market||!c.odds)return{line:null};const l=lam(c.selection,c.line,c.p_market),ov=1/(c.odds*c.p_market);let best=null,blocked=false;
 for(const d of[1,2]){const nl=c.selection=="over"?c.line-d:c.line+d;if(nl<.5||nl>5.5)continue;if(1/(pTot(c.selection,nl,l)*ov)>=MINODDS)best=nl;else blocked=true}
 return{line:best,blocked:best==null&&blocked}}
 let safeText="";
-function safer(){if(!last)return;const kept=[],removed=[];
-last.legs.forEach(c=>{if(c.confidence=="Low"){removed.push(c);return}let t=c.label,ch=null;
-let note=null;if(c.market=="totals"&&c.line!=null){const s=safeLine(c);if(s.line!=null){t=(c.selection=="over"?"Over ":"Under ")+s.line+" goals";ch=c.label;note="Safer line; the price should stay worthwhile."}else if(s.blocked)note="Line kept: a safer line would make the price too short."}
-kept.push({...c,safeLabel:t,was:ch,note})});
+function safer(){if(!last)return;const kept=[],removed=[],FILLER=1.09;
+last.legs.forEach(c=>{const out=r=>removed.push({...c,why:r});let t=c.label,was=null,note=null;const mk=c.market,sel=c.selection,ln=c.line;
+if(c.confidence=="Low")return out("Low confidence");
+if(c.odds<FILLER)return out("price too short to matter");
+if(mk=="h2h"){if(sel=="draw")return out("draw pick");t=(sel=="home"?c.home:c.away)+" (Draw No Bet)";was=c.label;note="A draw refunds this leg."}
+else if(mk=="draw_no_bet"||mk=="double_chance"){}
+else if(mk=="totals"&&ln!=null){const s=safeLine(c);
+if(sel=="over"){const nl=s.line!=null?s.line:ln;if(nl>1.5)return out("Over "+ln+" is not used and Over 1.5 would be too short");if(nl!=ln){t="Over "+nl+" goals";was=c.label;note="Safer line; price should stay worthwhile."}}
+else if(s.line!=null){t="Under "+s.line+" goals";was=c.label;note="Safer line; price should stay worthwhile."}
+else if(ln<4.5)note="Line kept: a higher line would make the price too short."}
+else if(mk=="corners"){if(sel=="over"||ln<10.5)return out("only Under 10.5 or more corners are used")}
+else if(mk=="spreads"){const hv=sel=="home"?ln:-ln;if(hv<1.5)return out("only +1.5 or bigger handicaps are used")}
+else return out("market is not in the core list");
+kept.push({...c,safeLabel:t,was,note})});
 const day=s=>new Date(s).toLocaleDateString([],{weekday:"short",day:"numeric",month:"short"}),tm=s=>new Date(s).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
 safeText="FOLEX MATCHIQ safer version\n"+kept.map(c=>c.home+" v "+c.away+" ("+day(c.kickoff)+"): "+c.safeLabel).join("\n");
-$("safe").innerHTML=`<div class="sb"><b style="font:800 20px var(--disp)">Safer version</b>
-<div style="color:var(--mut);font-size:13px;margin:6px 0 12px">No odds shown. This version is not priced and no live data was used, so check real prices with your bookmaker. Safer does not mean safe.</div>
-${kept.map(c=>`<div class="gl" style="cursor:default"><small style="color:var(--mut)">${c.league_label} · ${day(c.kickoff)} ${tm(c.kickoff)}</small><br><b>${c.home} v ${c.away}</b><div style="margin-top:4px"><span class="pick">${c.safeLabel}</span>${c.was?` <span style="color:var(--amber);font-size:12px">was ${c.was}</span>`:""}${c.note?`<div style="color:var(--mut);font-size:12px;margin-top:4px">${c.note}</div>`:""}</div></div>`).join("")||"<div class='note'>Every selection was rated Low confidence, so none remain.</div>"}
-${removed.length?`<div style="color:var(--mut);font-size:13px;margin:8px 0">Removed (Low confidence): ${removed.map(c=>c.home+" v "+c.away).join(", ")}</div>`:""}
+$("safe").innerHTML=`<div class="sb"><b style="font:800 22px var(--disp);text-transform:uppercase">Safer version</b>
+<div style="color:var(--mut);font-size:13px;margin:6px 0 12px">Core markets only. No odds shown: this version is not priced and no live data was used, so check real prices with your bookmaker. ${kept.length} of ${last.legs.length} picks kept. Safer does not mean safe.</div>
+${kept.map(c=>`<div class="gl" style="cursor:default"><small style="color:var(--mut)">${c.league_label} · ${day(c.kickoff)} ${tm(c.kickoff)}</small><br><b>${c.home} v ${c.away}</b><div style="margin-top:4px"><span class="pick">${c.safeLabel}</span>${c.was?` <span style="color:var(--amber);font-size:12px">was ${c.was}</span>`:""}</div>${c.note?`<div style="color:var(--mut);font-size:12px;margin-top:4px">${c.note}</div>`:""}</div>`).join("")||"<div class='note'>Nothing qualified for the core markets.</div>"}
+${removed.length?`<details style="margin:8px 0"><summary>Removed (${removed.length})</summary><div style="color:var(--mut);font-size:13px;margin-top:6px">${removed.map(c=>c.home+" v "+c.away+": "+c.why).join("<br>")}</div></details>`:""}
 ${kept.length?`<button class="ghost" onclick="shareSafe()">Share safer version</button>`:""}</div>`;$("safe").scrollIntoView({behavior:"smooth"})}
 async function shareSafe(){try{if(navigator.share){await navigator.share({title:"FOLEX MATCHIQ",text:safeText});return}}catch(e){if(e.name=="AbortError")return}
 try{await navigator.clipboard.writeText(safeText);alert("Copied")}catch(e){prompt("Copy:",safeText)}}
