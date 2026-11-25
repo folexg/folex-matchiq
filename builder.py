@@ -3,6 +3,8 @@ from collections import defaultdict
 from datetime import datetime, timezone, timedelta, date
 from providers import LEAGUES, ProviderError
 
+CUP_LEAGUES = {x for x in os.getenv("CUP_LEAGUES", "").split(",") if x}      # league keys treated as domestic-cup style (no 1X2 / Unders)
+MAX_LEGS = int(os.getenv("MAX_LEGS", 100))      # no user-facing leg limit; the odds target bounds the slip
 MARKET_ONLY = os.getenv("MARKET_ONLY_FALLBACK", "1") == "1"      # leagues/teams without a rating model use market-implied probability only
 DEFAULT_W = float(os.getenv("MARKET_BLEND_DEFAULT", 1.0))          # backtests so far favour the market, so no-backtest leagues lean on it
 BLEND_ENV = os.getenv("MARKET_BLEND")      # set to force a fixed market weight; otherwise each league uses its backtested weight
@@ -36,11 +38,13 @@ def candidates(fx, model, cfg):
         if cfg.bookmaker and q["book"] != cfg.bookmaker: continue
         k = (q["market"], q["selection"], q["line"])
         if k not in best or q["price"] > best[k]["price"]: best[k] = q
-    out = []
+    out = []; lo, hi = getattr(cfg, "min_odds", 0.0), getattr(cfg, "max_odds", 1e9); cup = fx["league"] in CUP_LEAGUES
     when = fx["kickoff"].date(); lh, la, adj = 0.0, 0.0, []
     if rated: lh, la = model.lambdas(h, a, when); adj = model.notes(h, a, when)
     for (mk, sel, ln), q in best.items():
         if cfg.markets and mk not in cfg.markets: continue
+        if not (lo <= q["price"] <= hi): continue                  # odds corridor per leg
+        if cup and (mk == "h2h" or (mk == "totals" and sel == "under")): continue
         if mk in ("totals", "corners") and (ln is None or abs(ln % 1 - .5) > 1e-9): continue
         pm = model.prob(h, a, mk, sel, ln, when) if rated else None; pk = nv.get((mk, sel, ln))
         if not pk or (pm is None and rated): continue
@@ -64,7 +68,7 @@ def candidates(fx, model, cfg):
         if rated and mk == "halftime_fulltime":
             c["explanation"] = f"Assumes 45% of goals come in the first half (rough); model {pm:.0%}, market {pk:.0%}, blended {p:.0%}."; c["confidence"] = "Low"
         if adj and mk != "corners": c["explanation"] += " " + "; ".join(adj) + "."
-        c["label"] = _label(c); out.append(c)
+        c["competition"] = "CUP" if cup else "LEAGUE"; c["label"] = _label(c); out.append(c)
     return out
 
 def solve(pool, target, tol, max_sel):
@@ -106,6 +110,11 @@ def _pack(sol, hit, cfg, start, day, provider, verified_at):
     saved = min((m["fetched_at"] for m in used), default=None); stale = any(m["stale"] for m in used)
     if getattr(provider, "failed", None): w.append("Leagues skipped (no odds available): " + ", ".join(LEAGUES[l][2] for l in provider.failed))
     if stale: w.append("Odds credits unavailable: using older saved odds. Prices may have moved; check your bookmaker.")
+    ds = getattr(provider, "div_skipped", 0)
+    if ds: w.append(f"{ds} fixture(s) left out: already on {getattr(cfg, 'max_fixture_uses', 2)} of your saved slips.")
+    if len(legs) > 12 and getattr(cfg, "min_odds", 0) >= 1.1: w.append("Many low-odds legs: bookmaker margin compounds with every leg, so long slips win less often than the odds alone suggest.")
+    pi = getattr(provider, "pool_info", None)
+    if not hit and pi: w.append(f"Only {pi['fixtures']} matches had a qualifying pick, and together they reach about {pi['max_total']} at most. Lower the minimum probability or search more days.")
     risk = "Very high" if joint < .10 else "High" if joint < .25 else "Moderate" if joint < .45 else "Lower"
     return dict(target_reached=hit, requested_odds=cfg.target_odds, combined_odds=round(prod, 2), selections=len(legs),
                 joint_probability=round(joint, 4), expected_value=round(joint * prod - 1, 4), risk=risk, days_searched=day + 1,
@@ -121,6 +130,8 @@ def build(cfg, provider, models):
         except ProviderError as e: failed[l] = str(e)      # skip a league that can't be fetched, keep the rest
     if failed and not fixtures: raise ProviderError(next(iter(failed.values())))
     provider.failed = failed
+    usage = (getattr(cfg, "usage", None) or {}) if getattr(cfg, "diversify", False) else {}
+    cap = getattr(cfg, "max_fixture_uses", 2); skipped = set()
     def pool(day, fixtures):
         lim = start + timedelta(days=day); out = []
         for l, fl in fixtures.items():
@@ -128,17 +139,23 @@ def build(cfg, provider, models):
             for fx in fl:
                 d = fx["kickoff"].date()
                 if fx["kickoff"] > now and start <= d <= lim and fx["id"] not in cfg.exclude:
-                    out += candidates(fx, m, cfg)
+                    used = usage.get(fx["id"], [])
+                    if len(used) >= cap: skipped.add(fx["id"]); continue        # already on enough saved slips
+                    out += [c for c in candidates(fx, m, cfg) if c["market"] not in used]   # repeat use must take a different market
+        provider.div_skipped = len(skipped)
+        best = {}
+        for c in out: best[c["fixture_id"]] = max(best.get(c["fixture_id"], 1.0), c["odds"])
+        provider.pool_info = dict(fixtures=len(best), max_total=round(math.prod(sorted(best.values(), reverse=True)[:MAX_LEGS]), 1))
         return out
     closest = None
     for day in range(cfg.max_days + 1):           # one calendar day at a time
-        sol, hit = solve(pool(day, fixtures), cfg.target_odds, cfg.tolerance, cfg.max_selections)
+        sol, hit = solve(pool(day, fixtures), cfg.target_odds, cfg.tolerance, MAX_LEGS)
         if sol and hit:
             verified = None
             if cfg.verify and not provider.demo:   # refresh odds for leagues used, then re-solve
                 for l in {c["league"] for c in sol[2]}: fixtures[l] = provider.fixtures(l, force=True)
                 verified = datetime.now(timezone.utc).isoformat()
-                sol2, hit2 = solve(pool(day, fixtures), cfg.target_odds, cfg.tolerance, cfg.max_selections)
+                sol2, hit2 = solve(pool(day, fixtures), cfg.target_odds, cfg.tolerance, MAX_LEGS)
                 if sol2 and hit2: sol = sol2
                 else: return _pack(sol2, False, cfg, start, day, provider, verified) if sol2 else dict(error="Prices moved during verification; no qualifying accumulator remains.")
             return _pack(sol, True, cfg, start, day, provider, verified)
