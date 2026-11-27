@@ -4,6 +4,9 @@ from datetime import datetime, timezone, timedelta, date
 from providers import LEAGUES, ProviderError
 
 CUP_LEAGUES = {x for x in os.getenv("CUP_LEAGUES", "").split(",") if x}      # league keys treated as domestic-cup style (no 1X2 / Unders)
+MIN_ODDS = float(os.getenv("MIN_ODDS", 1.14))        # no leg below this price (override per request via min_odds)
+AGREE = os.getenv("REQUIRE_MODEL_AGREE", "1") == "1"       # model AND market must each reach the minimum probability
+MAX_GAP = float(os.getenv("MAX_MODEL_GAP", 0.20))     # skip a pick when model and market differ by more than this: the model is unreliable there
 MAX_LEGS = int(os.getenv("MAX_LEGS", 100))      # no user-facing leg limit; the odds target bounds the slip
 MARKET_ONLY = os.getenv("MARKET_ONLY_FALLBACK", "1") == "1"      # leagues/teams without a rating model use market-implied probability only
 DEFAULT_W = float(os.getenv("MARKET_BLEND_DEFAULT", 1.0))          # backtests so far favour the market, so no-backtest leagues lean on it
@@ -38,7 +41,7 @@ def candidates(fx, model, cfg):
         if cfg.bookmaker and q["book"] != cfg.bookmaker: continue
         k = (q["market"], q["selection"], q["line"])
         if k not in best or q["price"] > best[k]["price"]: best[k] = q
-    out = []; lo, hi = getattr(cfg, "min_odds", 0.0), getattr(cfg, "max_odds", 1e9); cup = fx["league"] in CUP_LEAGUES
+    out = []; lo, hi = getattr(cfg, "min_odds", MIN_ODDS), getattr(cfg, "max_odds", 1e9); cup = fx["league"] in CUP_LEAGUES
     when = fx["kickoff"].date(); lh, la, adj = 0.0, 0.0, []
     if rated: lh, la = model.lambdas(h, a, when); adj = model.notes(h, a, when)
     for (mk, sel, ln), q in best.items():
@@ -50,11 +53,13 @@ def candidates(fx, model, cfg):
         if not pk or (pm is None and rated): continue
         pk = sum(pk) / len(pk)
         if pm is None: pm = pk                                     # no rating model: market-implied only
+        if rated and abs(pm - pk) > MAX_GAP: continue              # model and market far apart: treat the model as unreliable here
         w = 1.0 if not rated else float(BLEND_ENV) if BLEND_ENV else (model.market_weight if model.market_weight is not None else DEFAULT_W)
         p = (1 - w) * pm + w * pk       # market-anchored calibration
         ev, edge = p * q["price"] - 1, p - pk
         games = min(model.games[h], model.games[a]) if rated else 20
         if p < cfg.min_prob or ev < cfg.min_ev: continue
+        if AGREE and min(pm, pk) < cfg.min_prob: continue          # the model chance shown on the card must also meet your minimum
         c = dict(fixture_id=fx["id"], league=fx["league"], league_label=LEAGUES[fx["league"]][2], home=fx["home"], away=fx["away"],
                  kickoff=fx["kickoff"].isoformat(), market=mk, market_label=MKT_LABEL[mk], selection=sel, line=ln,
                  odds=q["price"], book=q["book"], book_title=q["book_title"], updated=q["updated"],
